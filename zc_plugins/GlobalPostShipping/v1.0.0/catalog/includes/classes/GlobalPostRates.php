@@ -397,6 +397,17 @@ class GlobalPostRates
         return array_values($equal);
     }
 
+    /** "12 x 9 x 6", or "18 x 12 x 12 (2), 12 x 9 x 6" for boxes of several sizes. */
+    private static function sizes(array $boxes): string
+    {
+        $sizes = array_count_values(array_map(static fn(array $box): string => implode(' x ', [round($box['length'], 1), round($box['width'], 1), round($box['height'], 1)]), $boxes));
+        $list = [];
+        foreach ($sizes as $size => $count) {
+            $list[] = $size . (count($sizes) > 1 && $count > 1 ? ' (' . $count . ')' : '');
+        }
+        return implode(', ', $list);
+    }
+
     /** US dollars for one unit of the store's default currency, 0 when the store has no US dollar. */
     private static function dollarRate(): float
     {
@@ -424,7 +435,7 @@ class GlobalPostRates
         global $db;
         $service = array_key_first($answer['offered']) ?? '';
         $price = $answer['offered'][$service] ?? ['cost' => 0, 'duties' => null];
-        $texts = [];
+        $texts = [GlobalPostConnection::text('BOX', self::sizes($shipment['boxes']))];
         foreach ($answer['refused'] as $name => $reason) {
             $texts[] = ucfirst($name) . ': ' . $reason;
         }

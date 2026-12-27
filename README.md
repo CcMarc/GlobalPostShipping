@@ -120,8 +120,9 @@ with duties included and then gets a bill at the door. If your customers should
 have the choice there too, set **Where to offer Standard and Economy** to
 Everywhere.
 
-When Plus has no price for a package to one of its countries, because it is too
-heavy for example, the customer sees your other shipping methods.
+Plus takes packages of up to 66 lb, 3 cubic feet (18 x 18 x 16 inches, for
+example), 38 inches and $2,500. When it has no price for a package to one of its
+countries, the customer sees your other shipping methods.
 
 GlobalPost Plus also exists without prepaid duties. GlobalPost bills those to
 you later, so this plugin does not offer it.
@@ -149,6 +150,10 @@ get domestic mail, so GlobalPost is never offered there.
 - **Boxes**: a box module such as Shipping Boxes Manager tells the plugin
   which boxes an order needs. Without one, it uses Zen Cart's own number of
   boxes and weight, with the box size from the settings.
+- **Box sizes matter**: Plus goes by the weight or by the size (length x width
+  x height / 166), whichever is more. Give your box module the sizes you
+  really use, or set the size you use most. "Last prices at checkout" on the
+  admin page names the box each price went by.
 - **Goods**: duties depend on the value, the HS code (the customs tariff
   number) and the country of origin. The settings hold them for every product.
   Without an HS code there is no price with duties.

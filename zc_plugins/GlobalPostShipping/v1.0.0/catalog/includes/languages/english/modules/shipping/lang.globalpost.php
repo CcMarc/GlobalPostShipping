@@ -27,6 +27,7 @@ $define = [
     'MODULE_SHIPPING_GLOBALPOST_TEXT_NOT_DOLLARS' => 'the price is not in US dollars',
     'MODULE_SHIPPING_GLOBALPOST_TEXT_NO_DUTIES' => 'the price does not show the duties and taxes (%s)',
     'MODULE_SHIPPING_GLOBALPOST_TEXT_NO_FEES' => 'no list of fees',
+    'MODULE_SHIPPING_GLOBALPOST_TEXT_BOX' => 'box %s in',
     'MODULE_SHIPPING_GLOBALPOST_TEXT_HS_CODES' => 'HS codes %s',
     'MODULE_SHIPPING_GLOBALPOST_TEXT_NO_ANSWER' => 'no answer (%s)',
     'MODULE_SHIPPING_GLOBALPOST_TEXT_BAD_ANSWER' => 'an answer that is not JSON',

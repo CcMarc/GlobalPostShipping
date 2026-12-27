@@ -77,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $gpAnswer = GlobalPostRates::ask($gpConnection, [
                 'to' => array_filter(['country_code' => $gpSent('country'), 'postal_code' => $gpSent('postcode'), 'city' => $gpSent('city'), 'state_province' => $gpSent('state')]),
                 'boxes' => [['weight' => $gpWeight, 'length' => $gpSides[0], 'width' => $gpSides[1], 'height' => $gpSides[2]]],
-                'goods' => [$gpGoods + ['value' => $gpValue, 'weight' => $gpWeight]],
+                'goods' => [['hs_code' => GlobalPostCodes::tidy($gpSent('hs_code')) ?: $gpSent('hs_code'), 'value' => $gpValue, 'weight' => $gpWeight] + $gpGoods],
                 'services' => array_keys(GlobalPostRates::SERVICES),
             ]);
             break;
@@ -151,9 +151,10 @@ $gpCodes = (int)$db->Execute("SELECT COUNT(*) AS total FROM " . TABLE_GLOBALPOST
 .gp-try { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
 .gp-try label { display: block; font-weight: 400; color: #555; margin: 0; }
 .gp-try input, .gp-try select { height: 32px; padding: 3px 7px; border: 1px solid #aaa; border-radius: 3px; background: #fff; color: #222; font-size: 14px; }
+.gp-try .gp-medium { width: 106px; }
 .gp-try .gp-short { width: 74px; }
 .gp-try .gp-side { width: 54px; }
-.gp-try select { max-width: 200px; }
+.gp-try select { max-width: 170px; }
 .gp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .gp-actions form { margin: 0; }
 .gp pre { max-height: 340px; font-size: 12px; }
@@ -209,7 +210,7 @@ $gpCodes = (int)$db->Execute("SELECT COUNT(*) AS total FROM " . TABLE_GLOBALPOST
                     <?php if ($gpState === 'connected') { ?>
                     <strong><?php echo $gpInfo['name'] !== '' ? sprintf(GLOBALPOST_SIGNED_IN_AS, $gpEsc($gpInfo['name'])) : GLOBALPOST_SIGNED_IN; ?></strong>
                     <div class="text-muted"><?php echo sprintf(GLOBALPOST_SINCE, $gpEsc(zen_datetime_short($gpInfo['since'])), $gpEsc($gpInfo['by'])); ?></div>
-                    <?php if ($gpPlusListed !== [] && !in_array('global_post_plus', $gpPlusListed, true)) { ?><div class="text-danger" style="margin-top:8px"><?php echo GLOBALPOST_NO_PLUS; ?></div><?php } ?>
+                    <?php if ($gpPlusListed !== [] && !in_array('globalpost_plus', $gpPlusListed, true)) { ?><div class="text-danger" style="margin-top:8px"><?php echo GLOBALPOST_NO_PLUS; ?></div><?php } ?>
                     <?php } else { ?>
                     <?php echo GLOBALPOST_NOT_SIGNED_IN; ?>
                     <?php if ($gpConnection->endedReason() !== '') { ?><div class="text-danger" style="margin-top:8px"><?php echo sprintf(GLOBALPOST_LAST_REASON, $gpEsc($gpConnection->endedReason())); ?></div><?php } ?>
@@ -262,12 +263,13 @@ $gpCodes = (int)$db->Execute("SELECT COUNT(*) AS total FROM " . TABLE_GLOBALPOST
         <div class="panel-body">
             <?php echo $gpForm('try_price', 'class="gp-try"'); ?>
                 <div><label for="gpCountry"><?php echo GLOBALPOST_COUNTRY; ?></label><select id="gpCountry" name="country"><?php foreach (array_diff_key($gpCountryNames(), array_flip(GlobalPostRates::DOMESTIC)) as $code => $name) { ?><option value="<?php echo $gpEsc($code); ?>"<?php echo $code === $gpSent('country', 'DE') ? ' selected' : ''; ?>><?php echo $gpEsc($name); ?></option><?php } ?></select></div>
-                <div><label for="gpPostcode"><?php echo GLOBALPOST_POSTCODE; ?></label><input id="gpPostcode" name="postcode" size="9" maxlength="12" value="<?php echo $gpEsc($gpSent('postcode', '10115')); ?>"></div>
-                <div><label for="gpCity"><?php echo GLOBALPOST_CITY; ?></label><input id="gpCity" name="city" size="12" maxlength="40" value="<?php echo $gpEsc($gpSent('city', 'Berlin')); ?>"></div>
+                <div><label for="gpPostcode"><?php echo GLOBALPOST_POSTCODE; ?></label><input id="gpPostcode" name="postcode" class="gp-medium" maxlength="12" value="<?php echo $gpEsc($gpSent('postcode', '10115')); ?>"></div>
+                <div><label for="gpCity"><?php echo GLOBALPOST_CITY; ?></label><input id="gpCity" name="city" class="gp-medium" maxlength="40" value="<?php echo $gpEsc($gpSent('city', 'Berlin')); ?>"></div>
                 <div><label for="gpState"><?php echo GLOBALPOST_STATE; ?></label><input id="gpState" name="state" class="gp-side" maxlength="20" value="<?php echo $gpEsc($gpSent('state')); ?>"></div>
                 <div><label for="gpWeight"><?php echo GLOBALPOST_WEIGHT; ?></label><input id="gpWeight" name="weight" class="gp-short" inputmode="decimal" value="<?php echo $gpEsc($gpSent('weight', '5')); ?>"></div>
                 <div><label for="gpLength"><?php echo GLOBALPOST_BOX; ?></label><?php foreach (['length', 'width', 'height'] as $i => $side) { ?><input<?php echo $i === 0 ? ' id="gpLength"' : ' aria-label="' . $gpEsc($i === 1 ? GLOBALPOST_WIDTH : GLOBALPOST_HEIGHT) . '"'; ?> name="<?php echo $side; ?>" class="gp-side" inputmode="decimal" value="<?php echo $gpEsc($gpSent($side, (string)$gpBox[$i])); ?>"><?php echo $i < 2 ? ' &times; ' : ''; ?><?php } ?></div>
                 <div><label for="gpValue"><?php echo GLOBALPOST_VALUE; ?></label><input id="gpValue" name="value" class="gp-short" inputmode="decimal" value="<?php echo $gpEsc($gpSent('value', '75')); ?>"></div>
+                <div><label for="gpHsCode"><?php echo GLOBALPOST_HS_CODE; ?></label><input id="gpHsCode" name="hs_code" class="gp-medium" maxlength="20" value="<?php echo $gpEsc($gpSent('hs_code', $gpGoods['hs_code'])); ?>"></div>
                 <button type="submit" class="btn btn-primary"><?php echo GLOBALPOST_GET_PRICE; ?></button>
             <?php echo '</form>'; ?>
             <?php if ($gpAnswer !== null) { ?>
