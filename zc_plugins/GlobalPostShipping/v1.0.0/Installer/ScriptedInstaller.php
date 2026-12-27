@@ -84,7 +84,10 @@ class ScriptedInstaller extends ScriptedInstallBase
             $this->executeInstallerSql("UPDATE " . TABLE_CONFIGURATION . " SET configuration_value = '" . zen_db_input(implode(';', $modules)) . "' WHERE configuration_key = 'MODULE_SHIPPING_INSTALLED'");
         }
 
-        $this->executeInstallerSql("DROP TABLE IF EXISTS " . implode(', ', array_map(static fn(string $table): string => DB_PREFIX . 'globalpost_' . $table, self::TABLES)));
+        // The HS codes stay for another install. They can be a lot of work.
+        foreach (array_diff(self::TABLES, ['codes']) as $table) {
+            $this->executeInstallerSql("DROP TABLE IF EXISTS " . DB_PREFIX . "globalpost_" . $table);
+        }
         return true;
     }
 

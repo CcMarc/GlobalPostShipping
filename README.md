@@ -265,9 +265,12 @@ with the plugin.
 
 ## Uninstall
 
-Plugin Manager > Un-Install removes the settings, the HS codes, the keys, the
-sign-in, all five tables and the admin pages. No store file is touched. To
-keep the HS codes, download them first.
+Plugin Manager > Un-Install removes the settings, the keys, the sign-in, the
+list of countries and the admin pages. No store file is touched.
+
+Your HS codes stay, so they are there again after another install. If you
+remove the plugin for good, delete the table `globalpost_codes` (with your
+table prefix, if you use one).
 
 ## Support
 
