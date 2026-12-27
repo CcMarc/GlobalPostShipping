@@ -1,0 +1,293 @@
+# GlobalPost Shipping for Zen Cart
+
+![GlobalPostShipping](https://socialify.git.ci/CcMarc/GlobalPostShipping/image?custom_description=Live+GlobalPost+prices+at+checkout+for+international+orders%2C+with+duties+and+taxes+included&description=1&font=Inter&forks=1&issues=1&language=1&name=1&owner=0&pattern=Signal&pulls=1&stargazers=1&theme=Auto)
+
+[![Version](https://badgen.net/badge/version/v1.0.0/0e8a16)](https://github.com/CcMarc/GlobalPostShipping/blob/main/CHANGELOG.md) [![PHP](https://badgen.net/badge/php/8.0%2B/777BB4)](https://www.php.net/)
+[![Zen Cart](https://badgen.net/badge/zen%20cart/2.1.0%2B/F6851F)](https://www.zen-cart.com/)
+[![License](https://badgen.net/badge/license/GPL-2.0/blue)](https://www.zen-cart.com/license/2_0.txt)
+[![Last Commit](https://badgen.net/github/last-commit/CcMarc/GlobalPostShipping/main)](https://github.com/CcMarc/GlobalPostShipping/commits/main)
+[![Release](https://badgen.net/github/release/CcMarc/GlobalPostShipping)](https://github.com/CcMarc/GlobalPostShipping/releases/latest)
+
+> [!NOTE]
+> Not released yet. The plugin is still being tested with real Stamps.com
+> prices. The first release will be on the Releases page.
+
+Live GlobalPost prices at checkout for orders that leave the United States.
+Where GlobalPost sells it that way, the duties and taxes are already in the
+price, and nothing is due at the door.
+
+GlobalPost is the international carrier behind Stamps.com and Endicia. You
+print its labels there, with the account you already have. This plugin
+brings the same prices to your Zen Cart checkout, so an international
+customer pays what the label costs.
+
+## How it presents
+
+- **Checkout**: a line such as "International Shipping: GlobalPost Plus, 5 to 8
+  business days, Duties and Taxes Included". In countries where GlobalPost
+  does not include them, you can offer GlobalPost Standard and Economy.
+- **International only**: customers with an address in the United States never
+  see it.
+- **Instead of USPS**: customers would take both for the same post office.
+  Where GlobalPost has a price,
+  [USPS Shipping (RESTful)](https://github.com/retched/ZC-USPSRestful) steps
+  aside. Everywhere else it works as before. You choose which modules step
+  aside, or none.
+- **When GlobalPost has no price** or Stamps.com does not answer in the time
+  you set, your other shipping methods show as usual.
+- **HS codes**: one for every product in the settings, and a page of their
+  own for products that differ, by product, category or attribute. Import and
+  export for stores with thousands of them.
+- **Countries**: a list that keeps itself up to date, with a switch for each
+  country.
+- **Admin**: one entry under Tools with the keys, the sign-in, a form to try
+  a price, the last prices customers were shown, the HS codes and the
+  countries. The settings are where Zen Cart has them, under Modules >
+  Shipping.
+
+![Checkout in a country with duties included](images/checkout.png)
+
+![Checkout in another country](images/checkout-standard.png)
+
+![The admin page](images/console.png)
+
+![The HS codes](images/hs-codes.png)
+
+![The countries](images/countries.png)
+
+## Requirements
+
+- Zen Cart 2.1.0 or later (see [Compatibility](#compatibility))
+- PHP 8.0 or later with the cURL and OpenSSL extensions
+- A Stamps.com or Endicia account with GlobalPost
+- A client ID and client secret from Stamps.com, see below
+
+## Install
+
+As with any plugin, install on a development or staging copy of your store
+first.
+
+1. Upload the `zc_plugins/GlobalPostShipping/` folder into your store's
+   `zc_plugins/` directory.
+2. Admin > Modules > Plugin Manager > GlobalPost Shipping > Install.
+3. Admin > Modules > Shipping > GlobalPost > Install, and look through the
+   settings. "What you sell, for customs" and "HS code" matter most.
+4. Connect it to Stamps.com, see below.
+
+The installer creates five tables and registers the admin pages. It writes no
+store file. Checkout stays as it is until you are signed in.
+
+## Upgrade
+
+Upload the new version folder beside the installed one and use **Upgrade** in
+Plugin Manager. The settings, the HS codes, the keys and the sign-in are kept.
+
+## Connect it to Stamps.com
+
+1. Open Admin > Tools > GlobalPost Shipping and copy the **return address**.
+2. Register as a developer at [developer.stamps.com](https://developer.stamps.com/)
+   and ask their developer support for a client ID (they also call it
+   integration ID) and a client secret. Send them your return address. They
+   call it redirect URI.
+3. Enter both on the admin page and press **Sign in to Stamps.com**. You sign
+   in on their own page. Your password never reaches your store.
+4. Press **Get price** to see a price with its duties.
+
+The sign-in renews itself, also on days without an order from abroad (whenever
+you use your admin). If Stamps.com ever ends it, you get one email, and checkout
+goes on with your other shipping methods until you sign in again.
+
+Stamps.com also has a free test system with keys of its own. Use it on the
+**Test account** tab, and choose the Test account in the settings while you
+try it. Its prices are not real.
+
+## Services
+
+| Service | Duties and taxes | Delivery | Where |
+| ------- | ---------------- | -------- | ----- |
+| Plus, Duties and Taxes Included | in the price | 5 to 8 business days | European Union, Canada, Hong Kong, and what GlobalPost adds |
+| Standard | the customer pays on delivery | 6 to 10 business days | more than 200 countries |
+| Economy | the customer pays on delivery | 10 to 14 business days | more than 200 countries |
+
+The days are GlobalPost's own estimates. Only the first service is on when you
+install. The words "Duties and Taxes Included" appear only when the answer from
+Stamps.com shows the duties in the price. If it does not, the service is not
+offered.
+
+Standard and Economy, once you tick them, are offered in the countries where
+the duties are not included. That way nobody takes the lower price in a country
+with duties included and then gets a bill at the door. If your customers should
+have the choice there too, set **Where to offer Standard and Economy** to
+Everywhere.
+
+When Plus has no price for a package to one of its countries, because it is too
+heavy for example, the customer sees your other shipping methods.
+
+GlobalPost Plus also exists without prepaid duties. GlobalPost bills those to
+you later, so this plugin does not offer it.
+
+## Countries
+
+You keep no list of countries with duties included. The plugin starts with
+the ones GlobalPost names. When a customer from any other country checks out,
+it asks for a price with duties. If there is one, that country is on the list
+from then on, and the admin page marks it as new. If not, the customer sees
+Standard and Economy if you offer them, or your other shipping methods, and the
+plugin asks again after a week. A country that is refused on five different
+days leaves the list, until it works again.
+
+The **Countries** tab shows every country, with a switch for each. In a
+disabled country, customers get no GlobalPost at all and see your other
+shipping methods. To stop selling to a country altogether, use Zen Cart's own
+list under Locations / Taxes > Countries.
+
+The United States, Puerto Rico and its other territories have no switch. They
+get domestic mail, so GlobalPost is never offered there.
+
+## Boxes and goods
+
+- **Boxes**: a box module such as Shipping Boxes Manager tells the plugin
+  which boxes an order needs. Without one, it uses Zen Cart's own number of
+  boxes and weight, with the box size from the settings.
+- **Goods**: duties depend on the value, the HS code (the customs tariff
+  number) and the country of origin. The settings hold them for every product.
+
+Declare the same values and HS codes when you print the label. Then the label
+costs what the customer paid.
+
+## HS codes
+
+If one HS code covers everything you sell, enter it in the settings and you
+are done. It is taken over from the USPS module when that has one.
+
+Products that differ get theirs on the **HS codes** tab of the admin page. A
+button in the settings leads there. A code can be for:
+
+- **a product**
+- **a category**, with those below it
+- **an attribute**, such as Material: Wool, for every product that has it
+- a product or a category, but only with a certain attribute
+
+You pick them from your store's own lists. Each line shows how many active
+products it takes in, and the IDs. If two codes fit, the attribute goes before
+the product, the product before the category, and last comes the one from the
+settings.
+
+**Look up a code** opens the free search of the U.S. Census Bureau: describe
+the product, and it leads you to the code. The first 6 digits are the same in
+every country.
+
+An order with two HS codes has two customs lines. Some countries charge a flat
+duty for each.
+
+### Many products
+
+Under **Import and export**, download all your products as a CSV file, fill in
+the column `hs_code` in a spreadsheet, and upload it again as a CSV or text
+file. The columns:
+
+| Column | |
+| ------ | --- |
+| `product_id` or `model` | the product |
+| `category_id` | or a category |
+| `attribute` | or an attribute, such as `Material: Wool`, also together with one of the others |
+| `hs_code` | 6 digits or more. A row without one changes nothing |
+| `made_in` | two-letter country code, empty for the one from the settings |
+| `description` | for customs, empty for the product's name |
+
+Rows that fit nothing in your store are named after the upload, and all others
+are saved. "Products without their own" in the list shows what is left.
+
+## Data and privacy
+
+For a price, Stamps.com gets the city, province, postal code and country of
+the delivery address, the boxes, and the goods as described above. It does
+not get the customer's name, street, phone number or email.
+
+The client secret and the sign-in are stored encrypted. The key is made from
+the database password in `configure.php`, so a copy of the database alone
+does not give them away. After a change of that password, enter the keys and
+sign in again. A copy of your database on another server, such as a staging
+store, does not use your live sign-in: sign in there separately.
+
+Five tables: `globalpost_accounts`, `globalpost_codes`, `globalpost_countries`,
+`globalpost_disabled`, and `globalpost_log`, the prices of the last 90 days
+with country, weight and value, without names or addresses.
+
+## For plugin authors
+
+- `NOTIFY_GLOBALPOST_BOXES` (`$order`, `&$boxes`): the boxes of an order, each
+  with `weight` in pounds and `length`, `width` and `height` in inches.
+- `NOTIFY_GLOBALPOST_GOODS` (`$order`, `&$lines`): the goods, each with
+  `product` (ID), `description`, `value` in US dollars, `weight` in pounds,
+  `hs_code` and `origin`. Use it when your store keeps HS codes elsewhere.
+- `NOTIFY_SHIPPING_GLOBALPOST_UPDATE_STATUS` (`[]`, `&$enabled`): switch the
+  module off for an order.
+- `globalpost_duties_countries()`: the two-letter codes of the countries where
+  checkout includes duties and taxes right now, for a shipping information
+  page of your own.
+
+## Compatibility
+
+| Zen Cart | Status |
+| -------- | ------ |
+| 2.2.3 | Developed and tested here |
+| 2.1.0, 2.1.1, 2.2.2 | Tested on development stores |
+| 2.2.0, 2.2.1 | Should work, not tested separately |
+| 2.0.x and earlier | Not supported. On 2.0.x the installer stops with a message |
+
+It works with PHP 8.0 to 8.6. The storefront needs no template files.
+
+## Translations
+
+All page text lives in language files, in
+`zc_plugins/GlobalPostShipping/v1.0.0/`:
+
+- `catalog/includes/languages/english/modules/shipping/lang.globalpost.php`:
+  the services at checkout, the messages about a price and the email.
+- `catalog/includes/languages/english/lang.globalpost_connect.php`: the page
+  after the sign-in.
+- `admin/includes/languages/english/lang.globalpost_console.php`,
+  `lang.globalpost_codes.php` and `lang.globalpost_countries.php`: the admin
+  pages.
+- `admin/includes/languages/english/extra_definitions/`: the menu entry, the
+  settings, and the name and description shown in Plugin Manager.
+
+The installer's messages are in `Installer/languages/english/main.php`.
+
+To translate, copy the files to a folder for your language beside the
+`english` folder, keeping the same layout, and translate the values. The keys
+stay as they are. Strings that build sentences are sprintf templates with the
+punctuation inside the value, so word order is fully yours.
+
+Contributed language files are welcome. Open a pull request and they will ship
+with the plugin.
+
+## Uninstall
+
+Plugin Manager > Un-Install removes the settings, the HS codes, the keys, the
+sign-in, all five tables and the admin pages. No store file is touched. To
+keep the HS codes, download them first.
+
+## Support
+
+This plugin is provided as is, on a best effort basis. There is no guaranteed
+support or response time.
+
+- Questions and general help:
+  [GitHub issues](https://github.com/CcMarc/GlobalPostShipping/issues).
+
+## Disclaimer
+
+Provided as is, without warranty of any kind, under the GPL (see the license
+link below). Shipping prices touch every order that leaves the United States,
+so test on a development or staging copy before installing on a live store.
+You are responsible for your own store, its data and its backups.
+
+GlobalPost, Stamps.com and Endicia are names of their owners. This plugin is
+not made or endorsed by them.
+
+## License
+
+GNU General Public License v2.0, see [LICENSE](LICENSE) and
+https://www.zen-cart.com/license/2_0.txt
