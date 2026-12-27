@@ -29,3 +29,18 @@ function globalpost_duties_countries(): array
     $connection = GlobalPostConnection::forCheckout();
     return GlobalPostRates::isTicked('plus') && $connection->state() === 'connected' ? GlobalPostCountries::offered($connection->account()) : [];
 }
+
+/**
+ * Whether GlobalPost stands in for another shipping module, such as 'uspsr', for customers in a country right now.
+ * Customers there see the other one only when GlobalPost has no price for their order.
+ */
+function globalpost_replaces(string $module, string $country): bool
+{
+    if (!defined('MODULE_SHIPPING_GLOBALPOST_STATUS') || MODULE_SHIPPING_GLOBALPOST_STATUS !== 'True') {
+        return false;
+    }
+    require_once dirname(__DIR__, 2) . '/classes/GlobalPostRates.php';
+    return in_array($module, array_map('trim', explode(',', (string)MODULE_SHIPPING_GLOBALPOST_REPLACES)), true)
+        && GlobalPostConnection::forCheckout()->state() === 'connected'
+        && (in_array($country, globalpost_duties_countries(), true) || array_diff(GlobalPostRates::servicesFor($country), ['plus']) !== []);
+}

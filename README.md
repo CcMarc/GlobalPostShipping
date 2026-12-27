@@ -232,6 +232,8 @@ with country, weight and value, without names or addresses.
 - `globalpost_duties_countries()`: the two-letter codes of the countries where
   checkout includes duties and taxes right now, for a shipping information
   page of your own.
+- `globalpost_replaces('uspsr', 'DE')`: whether GlobalPost stands in for that
+  shipping module in that country right now.
 
 ## Compatibility
 

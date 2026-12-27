@@ -23,6 +23,7 @@ $define = [
     'MODULE_SHIPPING_GLOBALPOST_TEXT_DAYS' => '%1$s to %2$s',
 
     'MODULE_SHIPPING_GLOBALPOST_TEXT_NOT_AVAILABLE' => 'not available for this shipment',
+    'MODULE_SHIPPING_GLOBALPOST_TEXT_NOT_FOR_COUNTRY' => 'not offered for this country',
     'MODULE_SHIPPING_GLOBALPOST_TEXT_NO_PRICE' => 'no price',
     'MODULE_SHIPPING_GLOBALPOST_TEXT_NOT_DOLLARS' => 'the price is not in US dollars',
     'MODULE_SHIPPING_GLOBALPOST_TEXT_NO_DUTIES' => 'the price does not show the duties and taxes (%s)',

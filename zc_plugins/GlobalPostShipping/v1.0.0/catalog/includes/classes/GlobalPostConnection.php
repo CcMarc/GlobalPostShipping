@@ -575,7 +575,7 @@ class GlobalPostConnection
             $text = is_array($error) ? ($error['error_message'] ?? $error['message'] ?? $error['description'] ?? '') : $error;
             $code = is_array($error) ? ($error['error_code'] ?? $error['code'] ?? '') : '';
             if (is_string($text) && $text !== '') {
-                $text = trim(preg_replace('/^Encountered exception when calling GPAPI to get rates: |\s*Account exception\s*$/', '', $text));
+                $text = trim(preg_replace('/^Encountered exception when calling GPAPI to get rates: |\s*Check your shipment details to ensure they are accurate and try again\.|\s*Account exception\s*$/', '', $text));
                 $texts[] = trim($code . ' ' . $text);
             }
         }

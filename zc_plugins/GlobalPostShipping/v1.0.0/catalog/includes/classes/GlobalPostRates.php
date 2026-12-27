@@ -180,17 +180,24 @@ class GlobalPostRates
 
     private static function learnRefusal(string $account, string $country, array $reply): void
     {
-        // Stamps.com says it in these two ways when a country does not have the service.
-        $isCountry = preg_match('/\b4522379\b|destination country/i', $reply['error']) === 1;
         // Any other refusal can come from the box or the goods, so it does not count for a country on the list.
-        if ($isCountry || (in_array($reply['status'], [200, 201, 400, 404, 422], true) && !in_array($country, GlobalPostCountries::included($account), true))) {
+        if (self::isNotForCountry($reply) || (in_array($reply['status'], [200, 201, 400, 404, 422], true) && !in_array($country, GlobalPostCountries::included($account), true))) {
             GlobalPostCountries::learn($account, $country, false);
         }
+    }
+
+    /** Stamps.com says it in these two ways when it does not have a service for a country. */
+    private static function isNotForCountry(array $reply): bool
+    {
+        return preg_match('/\b4522379\b|destination country/i', $reply['error']) === 1;
     }
 
     /** @return array{cost:float, duties:?float, days:string, fees:array<string,float>}|string the price, or why there is none */
     private static function readPrice(array $reply, string $service)
     {
+        if (self::isNotForCountry($reply)) {
+            return GlobalPostConnection::text('NOT_FOR_COUNTRY');
+        }
         if ($reply['status'] !== 200 && $reply['status'] !== 201) {
             return $reply['error'] !== '' ? $reply['error'] : 'HTTP ' . $reply['status'];
         }
