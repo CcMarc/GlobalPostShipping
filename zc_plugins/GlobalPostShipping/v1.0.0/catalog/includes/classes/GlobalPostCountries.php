@@ -18,15 +18,15 @@ if (!defined('IS_ADMIN_FLAG')) {
  * The countries that GlobalPost Plus delivers to with duties and taxes included, and the ones the store owner
  * has disabled.
  *
- * The list starts with the ones GlobalPost names. Any other country is asked for when a customer from there checks
+ * The list starts with the ones known to have it. Any other country is asked for when a customer from there checks
  * out, and joins the list when the price includes the duties. If it does not, it is asked for again after a week.
  */
 class GlobalPostCountries
 {
-    /** The European Union, Canada and Hong Kong. */
+    /** The European Union without Slovakia, Canada, Hong Kong, Israel and New Zealand. */
     public const NAMED = [
-        'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK',
-        'CA', 'HK',
+        'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI',
+        'CA', 'HK', 'IL', 'NZ',
     ];
 
     private const ASK_AGAIN_DAYS = 7;

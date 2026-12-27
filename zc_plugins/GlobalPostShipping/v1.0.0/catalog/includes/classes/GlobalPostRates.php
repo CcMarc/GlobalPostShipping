@@ -25,9 +25,9 @@ class GlobalPostRates
 {
     /** 'duties': sold with duties and taxes paid. */
     public const SERVICES = [
-        'plus' => ['setting' => 'Plus with duties and taxes included', 'type' => 'globalpost_plus', 'duties' => true],
-        'standard' => ['setting' => 'Standard', 'type' => 'globalpost_standard_international', 'duties' => false],
-        'economy' => ['setting' => 'Economy', 'type' => 'globalpost_economy_international', 'duties' => false],
+        'plus' => ['setting' => 'Plus with duties and taxes included', 'type' => 'globalpost_plus_duties_and_taxes', 'days' => '5-8', 'duties' => true],
+        'standard' => ['setting' => 'Standard', 'type' => 'globalpost_standard', 'days' => '6-10', 'duties' => false],
+        'economy' => ['setting' => 'Economy', 'type' => 'globalpost_economy', 'days' => '7-14', 'duties' => false],
     ];
 
     /** Choices of the setting WITHOUT_DUTIES. */
@@ -74,7 +74,7 @@ class GlobalPostRates
      * Prices at checkout, in the store's default currency.
      *
      * @param string[] $services
-     * @return array<string, float> by service
+     * @return array<string, array{cost:float, days:string}> by service
      */
     public static function forOrder(object $order, array $services): array
     {
@@ -105,31 +105,31 @@ class GlobalPostRates
 
         // A country that is not on the list yet can turn out to have the duties included.
         $offered = isset($known['offered']['plus']) && !self::isEverywhere() ? ['plus' => $known['offered']['plus']] : $known['offered'];
-        return array_map(static fn(array $price): float => round($price['cost'] / $rate, 2), $offered);
+        return array_map(static fn(array $price): array => ['cost' => round($price['cost'] / $rate, 2), 'days' => $price['days']], $offered);
+    }
+
+    /** "5 to 8" for Stamps.com's "5-8". */
+    public static function daysText(string $days): string
+    {
+        $parts = explode('-', $days);
+        return count($parts) === 2 ? GlobalPostConnection::text('DAYS', ...$parts) : $days;
     }
 
     /**
      * Asks Stamps.com for the price of one shipment.
      *
-     * @return array{offered:array, refused:array<string,string>, status:array<string,int>, fees:array, raw:array, ms:int, boxes:int}
+     * @return array{offered:array, refused:array<string,string>, fees:array, raw:array, ms:int, boxes:int}
      */
     public static function ask(GlobalPostConnection $connection, array $shipment): array
     {
-        $answer = ['offered' => [], 'refused' => [], 'status' => [], 'fees' => [], 'raw' => [], 'ms' => 0, 'boxes' => count($shipment['boxes'])];
+        $answer = ['offered' => [], 'refused' => [], 'fees' => [], 'raw' => [], 'ms' => 0, 'boxes' => count($shipment['boxes'])];
         $bodies = [];
         $wanted = [];
+        // One request for each service: Stamps.com answers those in a third of the time.
         foreach (self::equalBoxes($shipment['boxes']) as [$box, $count]) {
-            foreach ([true, false] as $duties) {
-                $services = array_filter($shipment['services'], static fn(string $service): bool => self::SERVICES[$service]['duties'] === $duties);
-                if ($services === []) {
-                    continue;
-                }
-                $body = self::requestBody($connection, $shipment, $box, $duties);
-                if (count($services) === 1) {
-                    $body['service_type'] = self::SERVICES[reset($services)]['type'];
-                }
-                $bodies[] = $body;
-                $wanted[] = ['services' => $services, 'count' => $count];
+            foreach ($shipment['services'] as $service) {
+                $bodies[] = ['service_type' => self::SERVICES[$service]['type']] + self::requestBody($connection, $shipment, $box);
+                $wanted[] = [$service, $count];
             }
         }
 
@@ -141,25 +141,27 @@ class GlobalPostRates
         }
 
         $sum = [];
+        $country = (string)($shipment['to']['country_code'] ?? '');
         foreach ($replies as $i => $reply) {
+            [$service, $count] = $wanted[$i];
             $answer['ms'] = max($answer['ms'], $reply['ms']);
             $answer['raw'][] = $reply['body'];
-            foreach ($wanted[$i]['services'] as $service) {
-                if (isset($answer['refused'][$service])) {
-                    continue;
+            if (isset($answer['refused'][$service])) {
+                continue;
+            }
+            $price = self::readPrice($reply, $service);
+            if (is_string($price)) {
+                $answer['refused'][$service] = $price;
+                if ($service === 'plus') {
+                    self::learnRefusal($connection->account(), $country, $reply);
                 }
-                $price = self::readPrice($reply, $service, (string)($shipment['to']['country_code'] ?? ''));
-                if (is_string($price)) {
-                    $answer['refused'][$service] = $price;
-                    $answer['status'][$service] = $reply['status'];
-                    continue;
-                }
-                $count = $wanted[$i]['count'];
-                $sum[$service]['cost'] = ($sum[$service]['cost'] ?? 0.0) + $price['cost'] * $count;
-                $sum[$service]['duties'] = $price['duties'] === null ? null : ($sum[$service]['duties'] ?? 0.0) + $price['duties'] * $count;
-                foreach ($price['fees'] as $name => $amount) {
-                    $answer['fees'][$service][$name] = ($answer['fees'][$service][$name] ?? 0.0) + $amount * $count;
-                }
+                continue;
+            }
+            $sum[$service]['cost'] = ($sum[$service]['cost'] ?? 0.0) + $price['cost'] * $count;
+            $sum[$service]['duties'] = $price['duties'] === null ? null : ($sum[$service]['duties'] ?? 0.0) + $price['duties'] * $count;
+            $sum[$service]['days'] = $price['days'];
+            foreach ($price['fees'] as $name => $amount) {
+                $answer['fees'][$service][$name] = ($answer['fees'][$service][$name] ?? 0.0) + $amount * $count;
             }
         }
         // Only services that take every box.
@@ -167,25 +169,27 @@ class GlobalPostRates
             $answer['offered'][$service] = [
                 'cost' => round($price['cost'], 2),
                 'duties' => $price['duties'] === null ? null : round($price['duties'], 2),
+                'days' => $price['days'],
             ];
         }
-        self::learnCountry($connection->account(), (string)($shipment['to']['country_code'] ?? ''), $answer);
+        if (isset($answer['offered']['plus'])) {
+            GlobalPostCountries::learn($connection->account(), $country, true);
+        }
         return $answer;
     }
 
-    private static function learnCountry(string $account, string $country, array $answer): void
+    private static function learnRefusal(string $account, string $country, array $reply): void
     {
-        $status = $answer['status']['plus'] ?? 0;
-        if (isset($answer['offered']['plus'])) {
-            GlobalPostCountries::learn($account, $country, true);
-        } elseif (in_array($status, [200, 201], true) || (in_array($status, [400, 404, 422], true) && !in_array($country, GlobalPostCountries::included($account), true))) {
-            // For a country on the list, an error like 400 is more likely about the shipment.
+        // Stamps.com says it in these two ways when a country does not have the service.
+        $isCountry = preg_match('/\b4522379\b|destination country/i', $reply['error']) === 1;
+        // Any other refusal can come from the box or the goods, so it does not count for a country on the list.
+        if ($isCountry || (in_array($reply['status'], [200, 201, 400, 404, 422], true) && !in_array($country, GlobalPostCountries::included($account), true))) {
             GlobalPostCountries::learn($account, $country, false);
         }
     }
 
-    /** @return array{cost:float, duties:?float, fees:array<string,float>}|string the price, or why there is none */
-    private static function readPrice(array $reply, string $service, string $country)
+    /** @return array{cost:float, duties:?float, days:string, fees:array<string,float>}|string the price, or why there is none */
+    private static function readPrice(array $reply, string $service)
     {
         if ($reply['status'] !== 200 && $reply['status'] !== 201) {
             return $reply['error'] !== '' ? $reply['error'] : 'HTTP ' . $reply['status'];
@@ -210,21 +214,22 @@ class GlobalPostRates
                 $name = trim(($fee['fee_code'] ?? '') !== '' ? (string)$fee['fee_code'] : (string)($fee['fee_type'] ?? ''));
                 $amount = (float)($fee['amount'] ?? 0);
                 $fees[$name] = ($fees[$name] ?? 0.0) + $amount;
-                if (preg_match('/dut(y|ies)|tax|vat|gst|ddp|landed|import.?(fee|charge)/i', $name . ' ' . ($fee['fee_type'] ?? ''))) {
+                // The service itself has "duties and taxes" in its name.
+                if (($fee['fee_type'] ?? '') !== 'service' && preg_match('/duty|duties|tax|vat|gst/i', $name)) {
                     $duties = ($duties ?? 0.0) + $amount;
                 }
             }
-            if (!$about['duties']) {
-                return ['cost' => $total, 'duties' => null, 'fees' => $fees];
-            }
-            // Duties count as included only with an amount for them. In Canada and Hong Kong it can be zero.
-            if ($duties === null || ($duties <= 0 && !in_array($country, ['CA', 'HK'], true))) {
+            // Duties count as included only with a line for them. The amount can be zero, as in Hong Kong.
+            if ($about['duties'] && $duties === null) {
                 return GlobalPostConnection::text('NO_DUTIES', self::feeList($fees));
             }
-            if ($duties > 0 && array_sum($fees) > $total + 0.01) {
-                $total = array_sum($fees);
-            }
-            return ['cost' => $total, 'duties' => $duties, 'fees' => $fees];
+            $days = (string)($rate['estimated_delivery_days'] ?? '');
+            return [
+                'cost' => $total,
+                'duties' => $about['duties'] ? $duties : null,
+                'days' => preg_match('/^\d{1,2}(-\d{1,2})?$/', $days) ? $days : $about['days'],
+                'fees' => $fees,
+            ];
         }
         return GlobalPostConnection::text('NOT_AVAILABLE');
     }
@@ -238,7 +243,7 @@ class GlobalPostRates
         return $list === [] ? GlobalPostConnection::text('NO_FEES') : implode(', ', $list);
     }
 
-    private static function requestBody(GlobalPostConnection $connection, array $shipment, array $box, bool $duties): array
+    private static function requestBody(GlobalPostConnection $connection, array $shipment, array $box): array
     {
         $share = $box['weight'] / array_sum(array_column($shipment['boxes'], 'weight'));
         $items = [];
@@ -256,7 +261,9 @@ class GlobalPostRates
             }
             $items[] = $item;
         }
-        $body = [
+        return [
+            // Stamps.com requires one and refuses a day that is over, by its own clock. Tomorrow is right everywhere.
+            'ship_date' => date('Y-m-d', strtotime('tomorrow')),
             'from_address' => self::sender($connection),
             'to_address' => $shipment['to'],
             'package' => [
@@ -275,10 +282,6 @@ class GlobalPostRates
                 'customs_items' => $items,
             ],
         ];
-        if ($duties) {
-            $body['advanced_options'] = ['delivered_duty_paid' => true];
-        }
-        return $body;
     }
 
     /** The account's own address when it has the store's ZIP code, otherwise the store's name and ZIP code. */

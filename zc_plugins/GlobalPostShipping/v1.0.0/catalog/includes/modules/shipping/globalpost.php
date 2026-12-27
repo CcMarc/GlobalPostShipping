@@ -65,8 +65,8 @@ class globalpost extends ZenShipping
             }
             $methods[] = [
                 'id' => $service,
-                'title' => constant('MODULE_SHIPPING_GLOBALPOST_TEXT_' . strtoupper($service)),
-                'cost' => $price + $this->handling($price, (int)$shipping_num_boxes),
+                'title' => sprintf(constant('MODULE_SHIPPING_GLOBALPOST_TEXT_' . strtoupper($service)), GlobalPostRates::daysText($price['days'])),
+                'cost' => $price['cost'] + $this->handling($price['cost'], (int)$shipping_num_boxes),
             ];
         }
         if ($methods === []) {

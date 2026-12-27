@@ -105,14 +105,14 @@ try it. Its prices are not real.
 
 | Service | Duties and taxes | Delivery | Where |
 | ------- | ---------------- | -------- | ----- |
-| Plus, Duties and Taxes Included | in the price | 5 to 8 business days | European Union, Canada, Hong Kong, and what GlobalPost adds |
+| Plus, Duties and Taxes Included | in the price | 5 to 8 business days, Canada 3 to 5 | European Union (not Slovakia yet), Canada, Hong Kong, Israel, New Zealand, and what GlobalPost adds |
 | Standard | the customer pays on delivery | 6 to 10 business days | more than 200 countries |
-| Economy | the customer pays on delivery | 10 to 14 business days | more than 200 countries |
+| Economy, for light packages | the customer pays on delivery | 7 to 14 business days | more than 200 countries |
 
-The days are GlobalPost's own estimates. Only the first service is on when you
-install. The words "Duties and Taxes Included" appear only when the answer from
-Stamps.com shows the duties in the price. If it does not, the service is not
-offered.
+The days come from Stamps.com with each price. Only the first service is on when
+you install. The words "Duties and Taxes Included" appear only when the answer
+from Stamps.com lists the duties as part of the price. If it does not, the
+service is not offered.
 
 Standard and Economy, once you tick them, are offered in the countries where
 the duties are not included. That way nobody takes the lower price in a country
@@ -129,12 +129,12 @@ you later, so this plugin does not offer it.
 ## Countries
 
 You keep no list of countries with duties included. The plugin starts with
-the ones GlobalPost names. When a customer from any other country checks out,
-it asks for a price with duties. If there is one, that country is on the list
-from then on, and the admin page marks it as new. If not, the customer sees
-Standard and Economy if you offer them, or your other shipping methods, and the
-plugin asks again after a week. A country that is refused on five different
-days leaves the list, until it works again.
+the 30 that had it in December 2026. When a customer from any other country
+checks out, it asks for a price with duties. If there is one, that country is
+on the list from then on, and the admin page marks it as new. If not, the
+customer sees Standard and Economy if you offer them, or your other shipping
+methods, and the plugin asks again after a week. A country that is refused on
+five different days leaves the list, until it works again.
 
 The **Countries** tab shows every country, with a switch for each. In a
 disabled country, customers get no GlobalPost at all and see your other
@@ -151,6 +151,7 @@ get domestic mail, so GlobalPost is never offered there.
   boxes and weight, with the box size from the settings.
 - **Goods**: duties depend on the value, the HS code (the customs tariff
   number) and the country of origin. The settings hold them for every product.
+  Without an HS code there is no price with duties.
 
 Declare the same values and HS codes when you print the label. Then the label
 costs what the customer paid.

@@ -33,7 +33,7 @@ $define = [
     'GLOBALPOST_COUNTRIES_SOME' => 'Choose the countries (disabled: %s)',
     'GLOBALPOST_COUNTRIES_NEW' => 'New: %s',
     'GLOBALPOST_INCLUDED' => 'Duties included',
-    'GLOBALPOST_INCLUDED_ABOUT' => 'Countries where the price of GlobalPost Plus includes the duties and taxes. The list keeps itself up to date: it starts with the ones GlobalPost names, and any other joins when a customer from there gets such a price. In the rest, customers see Standard and Economy if you offer them, or your other shipping methods.',
+    'GLOBALPOST_INCLUDED_ABOUT' => 'Countries where the price of GlobalPost Plus includes the duties and taxes. The list keeps itself up to date: it starts with the ones known to have it, and any other joins when a customer from there gets such a price. In the rest, customers see Standard and Economy if you offer them, or your other shipping methods.',
 
     'CFGTITLE_MODULE_SHIPPING_GLOBALPOST_STATUS' => 'Offer GlobalPost at checkout',
     'CFGDESC_MODULE_SHIPPING_GLOBALPOST_STATUS' => 'Only for addresses outside the United States. Prices show while the store is signed in to Stamps.com, see Tools > GlobalPost Shipping.',

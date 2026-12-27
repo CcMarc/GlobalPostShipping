@@ -17,9 +17,10 @@ if (!defined('IS_ADMIN_FLAG')) {
 $define = [
     'MODULE_SHIPPING_GLOBALPOST_TEXT_TITLE' => 'GlobalPost',
     'MODULE_SHIPPING_GLOBALPOST_TEXT_DESCRIPTION' => 'Live GlobalPost prices for orders that leave the United States. Sign in to Stamps.com under <a href="%s">Tools &gt; GlobalPost Shipping</a>.',
-    'MODULE_SHIPPING_GLOBALPOST_TEXT_PLUS' => 'GlobalPost Plus, 5 to 8 business days, Duties and Taxes Included',
-    'MODULE_SHIPPING_GLOBALPOST_TEXT_STANDARD' => 'GlobalPost Standard, 6 to 10 business days, Duties and Taxes Not Included',
-    'MODULE_SHIPPING_GLOBALPOST_TEXT_ECONOMY' => 'GlobalPost Economy, 10 to 14 business days, Duties and Taxes Not Included',
+    'MODULE_SHIPPING_GLOBALPOST_TEXT_PLUS' => 'GlobalPost Plus, %s business days, Duties and Taxes Included',
+    'MODULE_SHIPPING_GLOBALPOST_TEXT_STANDARD' => 'GlobalPost Standard, %s business days, Duties and Taxes Not Included',
+    'MODULE_SHIPPING_GLOBALPOST_TEXT_ECONOMY' => 'GlobalPost Economy, %s business days, Duties and Taxes Not Included',
+    'MODULE_SHIPPING_GLOBALPOST_TEXT_DAYS' => '%1$s to %2$s',
 
     'MODULE_SHIPPING_GLOBALPOST_TEXT_NOT_AVAILABLE' => 'not available for this shipment',
     'MODULE_SHIPPING_GLOBALPOST_TEXT_NO_PRICE' => 'no price',
