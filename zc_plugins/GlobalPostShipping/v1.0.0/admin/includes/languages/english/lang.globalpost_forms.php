@@ -38,11 +38,7 @@ $define = [
     'GLOBALPOST_ANOTHER_SURE' => 'There is a form for this day already. Make another one for the labels printed since then? For the same form once more, use "Print again" below.',
     'GLOBALPOST_OPEN_SURE' => 'Stamps.com has not answered for the last form yet. "Ask again" below gives you that one, if it was made. Make a new one all the same?',
 
-    'GLOBALPOST_MISSING_DATE' => 'Choose today or a later day. There is no form for a day that is over.',
-    'GLOBALPOST_MISSING_FROM' => 'The address needs a name, a street, a city, a state and a ZIP code.',
-    'GLOBALPOST_NOTHING' => 'There was nothing to put on a form. Check the ship date and the ZIP code.',
     'GLOBALPOST_NO_COPY' => 'There is no copy of this form here. Print it in your history at Stamps.com.',
-    'GLOBALPOST_STILL_ASKING' => 'A form is being made right now. Look again in a moment.',
     'GLOBALPOST_UNANSWERED' => 'Stamps.com did not answer (%s), so the form may or may not have been made. Press "Ask again" below. If it was made, you get it.',
     'GLOBALPOST_PRINTED' => 'The SCAN form is made. Packages on it: %s',
     'GLOBALPOST_FORGET_SURE' => 'Remove this line? First look at Stamps.com whether the form was made.',

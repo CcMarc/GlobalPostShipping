@@ -39,6 +39,15 @@ $define = [
     'MODULE_SHIPPING_GLOBALPOST_TEXT_SIGN_IN_FAILED' => 'Stamps.com sign-in: %s',
     'MODULE_SHIPPING_GLOBALPOST_TEXT_RENEWING' => 'the sign-in is being renewed',
 
+    'MODULE_SHIPPING_GLOBALPOST_TEXT_REFUSED' => 'Stamps.com said: %s',
+    'MODULE_SHIPPING_GLOBALPOST_TEXT_TOO_LATE' => 'It is too late to ask for this one. Look it up in your history at Stamps.com.',
+    'MODULE_SHIPPING_GLOBALPOST_TEXT_LABEL_WAIT' => 'This label is being made right now. Look again in a moment.',
+    'MODULE_SHIPPING_GLOBALPOST_TEXT_FORM' => 'SCAN form',
+    'MODULE_SHIPPING_GLOBALPOST_TEXT_FORM_WAIT' => 'A form is being made right now. Look again in a moment.',
+    'MODULE_SHIPPING_GLOBALPOST_TEXT_FORM_DATE' => 'Choose today or a later day. There is no form for a day that is over.',
+    'MODULE_SHIPPING_GLOBALPOST_TEXT_FORM_FROM' => 'The address needs a name, a street, a city, a state and a ZIP code.',
+    'MODULE_SHIPPING_GLOBALPOST_TEXT_FORM_NOTHING' => 'There was nothing to put on a form. Check the ship date and the ZIP code.',
+
     'MODULE_SHIPPING_GLOBALPOST_TEXT_LIVE_ACCOUNT' => 'live account',
     'MODULE_SHIPPING_GLOBALPOST_TEXT_TEST_ACCOUNT' => 'test account',
     'MODULE_SHIPPING_GLOBALPOST_TEXT_NOTICE_SUBJECT' => 'GlobalPost Shipping: please sign in again',

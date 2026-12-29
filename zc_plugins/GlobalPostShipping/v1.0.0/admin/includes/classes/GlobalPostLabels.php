@@ -14,7 +14,7 @@ if (!defined('IS_ADMIN_FLAG')) {
     die('Illegal Access');
 }
 
-require_once __DIR__ . '/GlobalPostPaper.php';
+require_once dirname(__DIR__, 3) . '/catalog/includes/classes/GlobalPostPaper.php';
 
 /**
  * GlobalPost labels for the store's orders.
@@ -35,6 +35,7 @@ class GlobalPostLabels extends GlobalPostPaper
 
     protected const TABLE = TABLE_GLOBALPOST_LABELS;
     protected const ID = 'label_id';
+    protected const WAIT = 'LABEL_WAIT';
     private const MAX_POUNDS = 70;
     private const PRICE_SECONDS = 1800;
 
@@ -310,7 +311,7 @@ class GlobalPostLabels extends GlobalPostPaper
     {
         $label = self::find('label_id = ' . $labelId);
         if ($label === null || !self::canAskAgain($label)) {
-            throw new GlobalPostException(GLOBALPOST_TOO_LATE);
+            throw new GlobalPostException(GlobalPostConnection::text('TOO_LATE'));
         }
         $box = $label['orders_id'] . '-' . $label['box'];
         self::lock($box);
@@ -406,7 +407,7 @@ class GlobalPostLabels extends GlobalPostPaper
         if (!in_array($reply['status'], [200, 201, 202, 204], true)) {
             // Stamps.com does not find a label that is only a moment old.
             $new = strtotime($label['date_added']) > time() - 300 ? ' ' . GLOBALPOST_VOID_WAIT : '';
-            throw new GlobalPostException(sprintf(GLOBALPOST_REFUSED, $reply['error'] !== '' ? $reply['error'] : 'HTTP ' . $reply['status']) . $new);
+            throw new GlobalPostRefused(GlobalPostConnection::text('REFUSED', $reply['error'] !== '' ? $reply['error'] : 'HTTP ' . $reply['status']) . $new);
         }
         zen_db_perform(TABLE_GLOBALPOST_LABELS, [
             'state' => self::VOID,

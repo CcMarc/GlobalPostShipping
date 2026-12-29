@@ -15,7 +15,7 @@ if (!defined('IS_ADMIN_FLAG')) {
 }
 
 require 'includes/application_top.php';
-require_once __DIR__ . '/includes/classes/GlobalPostForms.php';
+require_once dirname(__DIR__) . '/catalog/includes/classes/GlobalPostForms.php';
 require __DIR__ . '/includes/globalpost_shared.php';
 
 $gpHere = FILENAME_GLOBALPOST_FORMS;
@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'city' => $gpSent('from_city'),
                     'state_province' => $gpSent('from_state'),
                     'postal_code' => $gpSent('from_postcode'),
-                ], $gpSent('key'));
+                ], $gpSent('key'), (string)zen_get_admin_name());
                 zen_record_admin_activity('GlobalPost Shipping: SCAN form for ' . $made['form']['ship_date'] . ', packages: ' . (int)$made['form']['packages'] . '.', 'info');
                 $messageStack->add_session($gpPrinted($made['form']), 'success');
                 $gpAnswer = ['documents' => $made['documents'], 'reload' => true];

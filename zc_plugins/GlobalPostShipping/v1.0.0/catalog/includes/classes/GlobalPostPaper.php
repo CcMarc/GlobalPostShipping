@@ -14,7 +14,12 @@ if (!defined('IS_ADMIN_FLAG')) {
     die('Illegal Access');
 }
 
-require_once dirname(__DIR__, 3) . '/catalog/includes/classes/GlobalPostRates.php';
+require_once __DIR__ . '/GlobalPostRates.php';
+
+/** Stamps.com said no. */
+class GlobalPostRefused extends GlobalPostException
+{
+}
 
 /** Stamps.com did not say whether it made the label or the form. */
 class GlobalPostUnanswered extends GlobalPostException
@@ -34,6 +39,8 @@ abstract class GlobalPostPaper
 
     protected const TABLE = '';
     protected const ID = '';
+    /** The text for one that is being made by somebody else. */
+    protected const WAIT = '';
     protected const WAIT_SECONDS = 45;
     /** Stamps.com repeats its answer to a request for a day. */
     private const REPEAT_SECONDS = 82800;
@@ -96,7 +103,7 @@ abstract class GlobalPostPaper
         $refused = $reply['status'] >= 400 && $reply['status'] < 500 && !in_array($reply['status'], [408, 409, 425, 429], true);
         if ($refused && ($first || !in_array($reply['status'], [401, 403], true))) {
             static::forget($line);
-            throw new GlobalPostException(sprintf(GLOBALPOST_REFUSED, $reply['error']));
+            throw new GlobalPostRefused(GlobalPostConnection::text('REFUSED', $reply['error']));
         }
         throw new GlobalPostUnanswered($reply['error'] !== '' ? $reply['error'] : GlobalPostConnection::text('BAD_ANSWER'));
     }
@@ -125,7 +132,7 @@ abstract class GlobalPostPaper
             }
         }
         if ($documents === [] && $needed) {
-            throw new GlobalPostException(sprintf(GLOBALPOST_REFUSED, $reply['error'] !== '' ? $reply['error'] : GlobalPostConnection::text('BAD_ANSWER')));
+            throw new GlobalPostRefused(GlobalPostConnection::text('REFUSED', $reply['error'] !== '' ? $reply['error'] : GlobalPostConnection::text('BAD_ANSWER')));
         }
         return $documents;
     }
@@ -140,7 +147,7 @@ abstract class GlobalPostPaper
     {
         global $db;
         if ((int)$db->ExecuteNoCache("SELECT GET_LOCK('" . self::lockName($what) . "', " . (self::WAIT_SECONDS + 10) . ") AS taken")->fields['taken'] !== 1) {
-            throw new GlobalPostUnanswered(GLOBALPOST_STILL_ASKING);
+            throw new GlobalPostUnanswered(GlobalPostConnection::text(static::WAIT));
         }
     }
 

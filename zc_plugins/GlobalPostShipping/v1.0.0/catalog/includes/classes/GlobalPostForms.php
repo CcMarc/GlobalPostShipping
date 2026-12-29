@@ -26,6 +26,7 @@ class GlobalPostForms extends GlobalPostPaper
 {
     protected const TABLE = TABLE_GLOBALPOST_FORMS;
     protected const ID = 'form_id';
+    protected const WAIT = 'FORM_WAIT';
     private const KEEP_DAYS = 30;
     /** Below what every database takes in one go. */
     private const COPY_BYTES = 700000;
@@ -49,16 +50,15 @@ class GlobalPostForms extends GlobalPostPaper
      *
      * @return array{form:array, documents:array}
      */
-    public static function make(GlobalPostConnection $connection, string $shipDate, array $from, string $key): array
+    public static function make(GlobalPostConnection $connection, string $shipDate, array $from, string $key, string $madeBy): array
     {
         global $db;
-        $day = DateTime::createFromFormat('!Y-m-d', $shipDate);
-        if ($day === false || $day->format('Y-m-d') !== $shipDate || $day < new DateTime('today')) {
-            throw new GlobalPostException(GLOBALPOST_MISSING_DATE);
+        if (!self::isDay($shipDate) || $shipDate < date('Y-m-d')) {
+            throw new GlobalPostException(GlobalPostConnection::text('FORM_DATE'));
         }
         $from = array_filter(array_map(static fn($value): string => mb_substr(trim((string)$value), 0, 100), $from), static fn(string $value): bool => $value !== '');
         if (($from['name'] ?? $from['company_name'] ?? '') === '' || !isset($from['address_line1'], $from['city'], $from['state_province']) || !preg_match('/^\d{5}(-?\d{4})?$/', $from['postal_code'] ?? '') || !self::isKey($key)) {
-            throw new GlobalPostException(GLOBALPOST_MISSING_FROM);
+            throw new GlobalPostException(GlobalPostConnection::text('FORM_FROM'));
         }
         $account = $connection->account();
         self::lock('forms ' . $account);
@@ -72,7 +72,7 @@ class GlobalPostForms extends GlobalPostPaper
                 'account' => $account,
                 'state' => self::ASKED,
                 'date_added' => 'now()',
-                'made_by' => mb_substr((string)zen_get_admin_name(), 0, 64),
+                'made_by' => mb_substr($madeBy, 0, 64),
                 'ship_date' => $shipDate,
                 'sender' => $from == self::labelSender($connection) ? '' : self::json($from),
                 'request_key' => $key,
@@ -96,7 +96,7 @@ class GlobalPostForms extends GlobalPostPaper
         try {
             $form = self::find('form_id = ' . $formId);
             if ($form === null || ($form['state'] === self::ASKED && !self::canAskAgain($form))) {
-                throw new GlobalPostException(GLOBALPOST_TOO_LATE);
+                throw new GlobalPostException(GlobalPostConnection::text('TOO_LATE'));
             }
             return $form['state'] === self::ASKED ? self::send($connection, $form, false) : ['form' => $form, 'documents' => self::copyOf($form)];
         } finally {
@@ -104,13 +104,74 @@ class GlobalPostForms extends GlobalPostPaper
         }
     }
 
+    /**
+     * The forms of a day with their files, for another program. Labels that are not on a form yet get one first. Whether
+     * there are any is for Stamps.com to say, so its no is an answer like any other here.
+     *
+     * @return array{new:int, message:string, forms:array[]}
+     */
+    public static function ofDay(GlobalPostConnection $connection, string $shipDate, string $madeBy): array
+    {
+        global $db;
+        if (!self::isDay($shipDate)) {
+            throw new GlobalPostException(GlobalPostConnection::text('FORM_DATE'));
+        }
+        $ofDay = "account = '" . $connection->account() . "' AND ship_date = '" . $shipDate . "'";
+        $new = 0;
+        $documents = [];
+        $message = '';
+        if ($shipDate >= date('Y-m-d')) {
+            self::lock('forms ' . $connection->account());
+            try {
+                $asked = self::find($ofDay . " AND state = '" . self::ASKED . "' ORDER BY form_id DESC");
+                $made = $asked !== null && self::canAskAgain($asked)
+                    ? self::askAgain($connection, (int)$asked['form_id'])
+                    : self::make($connection, $shipDate, self::from($connection), GlobalPostConnection::uuid(), $madeBy);
+                $new = (int)$made['form']['form_id'];
+                $documents[$new] = $made['documents'];
+            } catch (GlobalPostRefused $e) {
+                $message = $e->getMessage();
+            } finally {
+                self::unlock('forms ' . $connection->account());
+            }
+        }
+
+        $connection->allowSeconds(20);
+        $forms = [];
+        foreach ($db->Execute("SELECT * FROM " . self::TABLE . " WHERE " . $ofDay . " AND state = '" . self::MADE . "' ORDER BY form_id") as $form) {
+            $forms[] = [
+                'id' => (int)$form['form_id'],
+                'packages' => (int)$form['packages'],
+                'made' => $form['date_added'],
+                'made_by' => $form['made_by'],
+                'files' => self::files($connection, $documents[(int)$form['form_id']] ?? self::copyOf($form)),
+            ];
+        }
+        return ['new' => $new, 'message' => $message, 'forms' => $forms];
+    }
+
+    /** @return string[] the PDF files, without those that can no longer be had */
+    private static function files(GlobalPostConnection $connection, array $documents): array
+    {
+        $files = array_map(static fn(array $document): string => isset($document['data'])
+            ? (string)base64_decode($document['data'])
+            : $connection->download($document['address']), $documents);
+        return array_values(array_filter($files, static fn(string $file): bool => self::isPdf($file)));
+    }
+
+    private static function isDay(string $date): bool
+    {
+        $day = DateTime::createFromFormat('!Y-m-d', $date);
+        return $day !== false && $day->format('Y-m-d') === $date;
+    }
+
     private static function send(GlobalPostConnection $connection, array $form, bool $first): array
     {
         $reply = self::request($connection, 'manifests', $form, (array)json_decode((string)$form['request'], true), $first);
-        $documents = self::documents($reply, ['labels' => GLOBALPOST_DOCUMENT_LABEL], false);
+        $documents = self::documents($reply, ['labels' => GlobalPostConnection::text('FORM')], false);
         if ($documents === []) {
             self::forget($form);
-            throw new GlobalPostException(GLOBALPOST_NOTHING);
+            throw new GlobalPostRefused(GlobalPostConnection::text('FORM_NOTHING'));
         }
         $form = [
             'state' => self::MADE,

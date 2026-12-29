@@ -219,6 +219,9 @@ code, whether you printed it here, at stamps.com or in other software.
 
 If the connection breaks while a form is made, **Ask again** works here too.
 
+A program of your own can fetch the forms of a day as well, see
+[For plugin authors](#for-plugin-authors).
+
 Admins with a profile of their own need **GlobalPost Shipping, labels** and
 **GlobalPost Shipping, end of day** ticked under Admins > Admin Profiles.
 
@@ -312,6 +315,11 @@ country, weight and value, without names or addresses.
   page of your own.
 - `globalpost_replaces('uspsr', 'DE')`: whether GlobalPost stands in for that
   shipping module in that country right now.
+- `globalpost_is_signed_in()`: whether the store is signed in to Stamps.com.
+- `globalpost_scan_forms('2026-12-29', 'Warehouse')`: the SCAN forms of that
+  day with their PDF files, for a program of yours that closes the day. Labels
+  that are not on a form yet get one first. The name is what the End of day
+  tab shows as "Printed by". The function belongs to the storefront side.
 
 ## Compatibility
 

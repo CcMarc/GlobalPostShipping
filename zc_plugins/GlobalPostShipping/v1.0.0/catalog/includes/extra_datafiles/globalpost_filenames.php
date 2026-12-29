@@ -18,5 +18,6 @@ define('TABLE_GLOBALPOST_ACCOUNTS', DB_PREFIX . 'globalpost_accounts');
 define('TABLE_GLOBALPOST_CODES', DB_PREFIX . 'globalpost_codes');
 define('TABLE_GLOBALPOST_COUNTRIES', DB_PREFIX . 'globalpost_countries');
 define('TABLE_GLOBALPOST_DISABLED', DB_PREFIX . 'globalpost_disabled');
+define('TABLE_GLOBALPOST_FORMS', DB_PREFIX . 'globalpost_forms');
 define('TABLE_GLOBALPOST_LOG', DB_PREFIX . 'globalpost_log');
 define('TABLE_GLOBALPOST_ORDERS', DB_PREFIX . 'globalpost_orders');

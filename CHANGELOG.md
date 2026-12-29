@@ -18,7 +18,7 @@ First version.
 - Several boxes, a handling fee, tax, and stores in another currency.
 - Labels from the order page: the form comes filled in with the address, the box and the customs form, and shows the price before you buy. Print again, void, a sample to try your printer, and a list of all labels with their cost.
 - The tracking number goes into the order's history and to the customer by email. The order can get a new status.
-- The SCAN form for the end of the day: one barcode for all USPS packages on your Stamps.com account, no matter where you printed their labels. Print it again for 30 days.
+- The SCAN form for the end of the day: one barcode for all USPS packages on your Stamps.com account, no matter where you printed their labels. Print it again for 30 days. A program of your own can fetch it too.
 - Admin page with the keys, the sign-in, a form to try a price, and the last prices at checkout.
 - All page text is in language files.
 - Your HS codes and the list of labels stay when you uninstall.

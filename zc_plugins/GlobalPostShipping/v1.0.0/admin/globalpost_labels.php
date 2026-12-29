@@ -19,7 +19,7 @@ require_once DIR_FS_CATALOG . DIR_WS_CLASSES . 'order.php';
 if (!class_exists('currencies')) {
     require_once DIR_WS_CLASSES . 'currencies.php';
 }
-require_once __DIR__ . '/includes/classes/GlobalPostForms.php';
+require_once dirname(__DIR__) . '/catalog/includes/classes/GlobalPostForms.php';
 require_once __DIR__ . '/includes/classes/GlobalPostLabels.php';
 require __DIR__ . '/includes/globalpost_shared.php';
 

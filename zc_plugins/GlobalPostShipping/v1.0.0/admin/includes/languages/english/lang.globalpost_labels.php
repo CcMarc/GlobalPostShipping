@@ -102,7 +102,6 @@ $define = [
     'GLOBALPOST_NO_PRICE' => 'No price for this service: %s',
     'GLOBALPOST_NEW_PRICE' => 'The price is $%s now. Press the button again if that is fine.',
     'GLOBALPOST_HAS_LABEL' => 'This box has a label already.',
-    'GLOBALPOST_STILL_ASKING' => 'This label is being made right now. Look again in a moment.',
     'GLOBALPOST_UNANSWERED' => 'Stamps.com did not answer (%s), so the label may or may not have been made. Press "Ask again" below. If it was made, you get it, and it is not paid for twice.',
     'GLOBALPOST_NOT_MADE' => 'This label was not made.',
     'GLOBALPOST_PRINTED' => 'The label is made and cost $%1$s. Tracking number: %2$s',
