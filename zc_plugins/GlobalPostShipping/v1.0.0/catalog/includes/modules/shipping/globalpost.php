@@ -21,6 +21,9 @@ class globalpost extends ZenShipping
     /** Shipping modules switched off for this round of prices => what they were before. */
     public static array $replaced = [];
 
+    /** The USPS modules, installed or not yet. Customers would take GlobalPost for the same post office. */
+    private const POSTAL = 'usps, uspsr';
+
     public function __construct()
     {
         $this->code = 'globalpost';
@@ -148,6 +151,7 @@ class globalpost extends ZenShipping
                 zen_db_perform(TABLE_CONFIGURATION, [
                     'configuration_title' => $setting['title'],
                     'configuration_description' => $setting['about'],
+                    'use_function' => $setting['show'] ?? '',
                     'set_function' => $setting['input'] ?? '',
                 ], 'update', "configuration_key = '" . $key . "'");
                 continue;
@@ -175,7 +179,7 @@ class globalpost extends ZenShipping
             'SERVICES' => ['title' => 'Services', 'value' => GlobalPostRates::SERVICES['plus']['setting'], 'about' => 'With Standard and Economy the customer pays the duties and taxes on delivery.', 'input' => "zen_cfg_select_multioption(array('" . $services . "'), "],
             'WITHOUT_DUTIES' => ['title' => 'Where to offer Standard and Economy', 'value' => GlobalPostRates::NOT_INCLUDED, 'about' => 'Everywhere: customers in the countries with duties included can choose them too, and then pay the duties on delivery.', 'input' => "zen_cfg_select_option(array('" . GlobalPostRates::NOT_INCLUDED . "', '" . GlobalPostRates::EVERYWHERE . "'), "],
             'COUNTRIES' => ['title' => 'Countries', 'value' => '', 'about' => 'Disable the ones where you do not want to offer GlobalPost.', 'show' => 'zen_cfg_globalpost_countries', 'input' => 'zen_cfg_globalpost_countries('],
-            'REPLACES' => ['title' => 'Show instead of', 'value' => self::postalModules(), 'about' => 'Where GlobalPost has a price, these are not shown. Everywhere else they work as before.', 'input' => 'zen_cfg_globalpost_modules('],
+            'REPLACES' => ['title' => 'Show instead of', 'value' => self::POSTAL, 'about' => 'Where GlobalPost has a price, these are not shown. Everywhere else they work as before. Shipping modules that you install later join this list by themselves.', 'show' => 'zen_cfg_globalpost_modules', 'input' => 'zen_cfg_globalpost_modules('],
             'TITLE' => ['title' => 'Heading at checkout', 'value' => 'International Shipping', 'about' => 'The service, such as GlobalPost Plus, stands below it.'],
             'BOX' => ['title' => 'Box size', 'value' => '12 x 9 x 6', 'about' => 'Length x width x height. Used for boxes whose size is not known from a box module.'],
             'GOODS' => ['title' => 'What you sell, for customs', 'value' => 'Merchandise', 'about' => 'A few plain words, for example Cotton T-shirts.'],
@@ -194,13 +198,6 @@ class globalpost extends ZenShipping
             'TAX_BASIS' => ['title' => 'Tax basis', 'value' => 'Shipping', 'about' => 'The address that decides the shipping tax.', 'input' => "zen_cfg_select_option(array('Shipping', 'Billing', 'Store'), "],
             'SORT_ORDER' => ['title' => 'Sort order', 'value' => self::firstPlace(), 'about' => 'Lowest first. Ahead of the modules it is shown instead of, those are not even asked for a price.'],
         ];
-    }
-
-    /** The store's USPS modules, because customers would take GlobalPost for the same post office. */
-    private static function postalModules(): string
-    {
-        $installed = defined('MODULE_SHIPPING_INSTALLED') ? explode(';', str_replace('.php', '', MODULE_SHIPPING_INSTALLED)) : [];
-        return implode(', ', array_intersect(['usps', 'uspsr'], $installed)) ?: '--none--';
     }
 
     private static function knownHsCode(): string

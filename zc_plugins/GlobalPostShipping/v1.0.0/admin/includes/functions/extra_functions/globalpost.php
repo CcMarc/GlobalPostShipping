@@ -7,7 +7,7 @@
  * @copyright   2026
  * @license     GNU General Public License (GPL) - https://www.zen-cart.com/license/2_0.txt
  * @version     1.0.0
- * @updated     12-26-2026
+ * @updated     12-29-2026
  * @github      https://github.com/CcMarc/GlobalPostShipping
  */
 if (!defined('IS_ADMIN_FLAG')) {
@@ -37,15 +37,25 @@ function globalpost_other_modules(): array
     return array_diff(preg_grep('/^\w+$/', $installed), ['globalpost']);
 }
 
-/** Input for the setting "Show instead of": a tick box for each other shipping module. */
+/**
+ * The setting "Show instead of": a tick box for each other shipping module that is installed now. One that is not
+ * keeps its tick for when it is. Without a key, the names of the ticked ones.
+ */
 function zen_cfg_globalpost_modules(string $value, string $key = ''): string
 {
+    $modules = globalpost_other_modules();
+    $ticked = preg_grep('/^\w+$/', array_map('trim', explode(',', $value)));
+    if ($key === '') {
+        return zen_output_string_protected(implode(', ', array_map('globalpost_module_name', array_intersect($modules, $ticked)))) ?: '--none--';
+    }
     $name = 'configuration[' . $key . '][]';
-    $ticked = array_map('trim', explode(',', $value));
     $boxes = '';
-    foreach (globalpost_other_modules() as $code) {
+    foreach ($modules as $code) {
         $boxes .= '<div class="checkbox"><label>' . zen_draw_checkbox_field($name, $code, in_array($code, $ticked, true))
             . zen_output_string_protected(globalpost_module_name($code)) . ' <small class="text-muted">' . $code . '</small></label></div>';
+    }
+    foreach (array_diff($ticked, $modules) as $code) {
+        $boxes .= zen_draw_hidden_field($name, $code);
     }
     return $boxes . zen_draw_hidden_field($name, '--none--');
 }

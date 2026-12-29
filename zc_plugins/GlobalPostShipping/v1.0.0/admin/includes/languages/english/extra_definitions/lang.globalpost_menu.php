@@ -83,7 +83,7 @@ $define = [
     'CFGDESC_MODULE_SHIPPING_GLOBALPOST_COUNTRIES' => 'Disable the ones where you do not want to offer GlobalPost.',
 
     'CFGTITLE_MODULE_SHIPPING_GLOBALPOST_REPLACES' => 'Show instead of',
-    'CFGDESC_MODULE_SHIPPING_GLOBALPOST_REPLACES' => 'Where GlobalPost has a price, these are not shown. Everywhere else they work as before.',
+    'CFGDESC_MODULE_SHIPPING_GLOBALPOST_REPLACES' => 'Where GlobalPost has a price, these are not shown. Everywhere else they work as before. Shipping modules that you install later join this list by themselves.',
 
     'CFGTITLE_MODULE_SHIPPING_GLOBALPOST_TITLE' => 'Heading at checkout',
     'CFGDESC_MODULE_SHIPPING_GLOBALPOST_TITLE' => 'The service, such as GlobalPost Plus, stands below it.',

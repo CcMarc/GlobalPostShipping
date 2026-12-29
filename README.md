@@ -32,7 +32,8 @@ what the label costs, and you print it without leaving your store's admin.
   Where GlobalPost has a price,
   [USPS Shipping (RESTful)](https://github.com/retched/ZC-USPSRestful) steps
   aside. Everywhere else it works as before. You choose which modules step
-  aside, or none.
+  aside, or none. Modules that you install later join that list by themselves,
+  a USPS one with its tick.
 - **When GlobalPost has no price** or Stamps.com does not answer in the time
   you set, your other shipping methods show as usual.
 - **HS codes**: one for every product in the settings, and a page of their
