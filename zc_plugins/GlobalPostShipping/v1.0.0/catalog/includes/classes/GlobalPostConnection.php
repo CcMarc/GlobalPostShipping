@@ -7,7 +7,7 @@
  * @copyright   2026
  * @license     GNU General Public License (GPL) - https://www.zen-cart.com/license/2_0.txt
  * @version     1.0.0
- * @updated     12-26-2026
+ * @updated     12-29-2026
  * @github      https://github.com/CcMarc/GlobalPostShipping
  */
 if (!defined('IS_ADMIN_FLAG')) {
@@ -255,6 +255,17 @@ class GlobalPostConnection
         ];
     }
 
+    /** @return array<string, string> the sender of the last label, empty before the first one */
+    public function sender(): array
+    {
+        return (array)json_decode((string)($this->row['sender'] ?? ''), true);
+    }
+
+    public function saveSender(array $address): void
+    {
+        $this->save(['sender' => json_encode($address, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)]);
+    }
+
     /** True for two minutes after Stamps.com did not answer. */
     public function isPaused(): bool
     {
@@ -296,8 +307,30 @@ class GlobalPostConnection
         return $this->call(array_map(static fn(array $body): array => ['method' => 'POST', 'path' => $path, 'body' => $body], array_values($bodies)));
     }
 
+    /**
+     * A request that may count only once, such as buying a label. Sent again with the same key within a day,
+     * Stamps.com repeats its first answer.
+     */
+    public function postOnce(string $path, array $body, string $key): array
+    {
+        return $this->call([['method' => 'POST', 'path' => $path, 'body' => $body, 'key' => $key]])[0];
+    }
+
+    public function put(string $path): array
+    {
+        return $this->call([['method' => 'PUT', 'path' => $path, 'body' => null]])[0];
+    }
+
     private function call(array $requests): array
     {
+        global $zco_notifier;
+        foreach ($requests as $request) {
+            $refusal = '';
+            $zco_notifier->notify('NOTIFY_GLOBALPOST_REQUEST', ['method' => $request['method'], 'path' => $request['path']], $refusal);
+            if ($refusal !== '') {
+                throw new GlobalPostException($refusal);
+            }
+        }
         $token = $this->accessToken();
         $build = fn(array $request, string $token): array => [
             'method' => $request['method'],
@@ -305,7 +338,7 @@ class GlobalPostConnection
             'body' => $request['body'],
             'headers' => array_merge(
                 ['Authorization: Bearer ' . $token],
-                $request['method'] === 'POST' ? ['Idempotency-Key: ' . self::uuid()] : []
+                $request['method'] === 'POST' ? ['Idempotency-Key: ' . ($request['key'] ?? self::uuid())] : []
             ),
         ];
         $replies = $this->send(array_map(static fn(array $r): array => $build($r, $token), $requests));
@@ -318,11 +351,14 @@ class GlobalPostConnection
             ksort($replies);
         }
 
-        $down = array_filter($replies, static fn(array $reply): bool => $reply['status'] === 0 || $reply['status'] === 429 || $reply['status'] >= 500);
-        if ($down) {
-            $this->save(['pause_until' => time() + self::PAUSE_SECONDS]);
-        } elseif ((int)($this->row['pause_until'] ?? 0) > 0) {
-            $this->save(['pause_until' => 0]);
+        // Trouble with a label is no reason to stop asking for prices at checkout.
+        if (strncmp($requests[0]['path'], 'rates', 5) === 0) {
+            $down = array_filter($replies, static fn(array $reply): bool => $reply['status'] === 0 || $reply['status'] === 429 || $reply['status'] >= 500);
+            if ($down) {
+                $this->save(['pause_until' => time() + self::PAUSE_SECONDS]);
+            } elseif ((int)($this->row['pause_until'] ?? 0) > 0) {
+                $this->save(['pause_until' => 0]);
+            }
         }
         return $replies;
     }
@@ -510,6 +546,8 @@ class GlobalPostConnection
                 $headers[] = 'Content-Type: application/json';
                 $options[CURLOPT_POST] = true;
                 $options[CURLOPT_POSTFIELDS] = json_encode($request['body'], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PRESERVE_ZERO_FRACTION);
+            } elseif ($request['method'] !== 'GET') {
+                $options[CURLOPT_CUSTOMREQUEST] = $request['method'];
             }
             if (defined('CURL_PROXY_REQUIRED') && CURL_PROXY_REQUIRED === 'True') {
                 $options[CURLOPT_HTTPPROXYTUNNEL] = !defined('CURL_PROXY_TUNNEL_FLAG') || strtoupper((string)CURL_PROXY_TUNNEL_FLAG) !== 'FALSE';
@@ -548,10 +586,11 @@ class GlobalPostConnection
         foreach ($handles as $i => $handle) {
             $error = $failed[spl_object_id($handle)] ?? '';
             $code = $error !== '' ? 0 : (int)curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
-            $body = $error !== '' ? null : json_decode((string)curl_multi_getcontent($handle), true);
+            $text = $error !== '' ? '' : (string)curl_multi_getcontent($handle);
+            $body = json_decode($text, true);
             if ($error !== '') {
                 $error = self::text('NO_ANSWER', $error);
-            } elseif (!is_array($body)) {
+            } elseif (!is_array($body) && ($text !== '' || $code >= 300)) {
                 $error = self::text('BAD_ANSWER');
             } elseif ($code >= 400) {
                 $error = self::errorText($body);
@@ -638,7 +677,8 @@ class GlobalPostConnection
         return $plain === false ? '' : $plain;
     }
 
-    private static function uuid(): string
+    /** A key for a request, a random UUID. */
+    public static function uuid(): string
     {
         $bytes = random_bytes(16);
         $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);

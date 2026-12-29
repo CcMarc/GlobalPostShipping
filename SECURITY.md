@@ -28,7 +28,9 @@ window. This project is maintained on a best effort basis.
 - The client secret and the sign-in are stored encrypted. The key is made
   from the database password in `configure.php`, so a copy of the database
   alone does not give them away. Somebody who can read both can decrypt them.
-- The plugin asks Stamps.com for prices only. It never buys a label.
-- For a price, Stamps.com gets the city, province, postal code and country of
-  the delivery address. It does not get the customer's name, street, phone
-  number or email.
+- A label is paid from the store's balance at Stamps.com. Only an admin with
+  access to the labels page can make one, never the storefront, and only for a
+  price that the page has shown.
+- For a price at checkout, Stamps.com gets the city, province, postal code and
+  country of the delivery address. The customer's name, street, phone number
+  and email go there only with a label, and for its price on the label page.

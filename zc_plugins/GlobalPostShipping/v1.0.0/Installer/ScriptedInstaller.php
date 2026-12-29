@@ -7,7 +7,7 @@
  * @copyright   2026
  * @license     GNU General Public License (GPL) - https://www.zen-cart.com/license/2_0.txt
  * @version     1.0.0
- * @updated     12-26-2026
+ * @updated     12-29-2026
  * @github      https://github.com/CcMarc/GlobalPostShipping
  */
 if (!defined('IS_ADMIN_FLAG')) {
@@ -23,8 +23,9 @@ class ScriptedInstaller extends ScriptedInstallBase
         'globalpostConsole' => ['BOX_GLOBALPOST_CONSOLE', 'FILENAME_GLOBALPOST_CONSOLE', 'Y'],
         'globalpostCodes' => ['BOX_GLOBALPOST_CODES', 'FILENAME_GLOBALPOST_CODES', 'N'],
         'globalpostCountries' => ['BOX_GLOBALPOST_COUNTRIES', 'FILENAME_GLOBALPOST_COUNTRIES', 'N'],
+        'globalpostLabels' => ['BOX_GLOBALPOST_LABELS', 'FILENAME_GLOBALPOST_LABELS', 'N'],
     ];
-    private const TABLES = ['accounts', 'codes', 'countries', 'disabled', 'log'];
+    private const TABLES = ['accounts', 'codes', 'countries', 'disabled', 'labels', 'log', 'orders'];
 
     protected function executeInstall()
     {
@@ -84,8 +85,8 @@ class ScriptedInstaller extends ScriptedInstallBase
             $this->executeInstallerSql("UPDATE " . TABLE_CONFIGURATION . " SET configuration_value = '" . zen_db_input(implode(';', $modules)) . "' WHERE configuration_key = 'MODULE_SHIPPING_INSTALLED'");
         }
 
-        // The HS codes stay for another install. They can be a lot of work.
-        foreach (array_diff(self::TABLES, ['codes']) as $table) {
+        // The HS codes stay for another install, because they can be a lot of work. So does the list of labels that were paid for.
+        foreach (array_diff(self::TABLES, ['codes', 'labels']) as $table) {
             $this->executeInstallerSql("DROP TABLE IF EXISTS " . DB_PREFIX . "globalpost_" . $table);
         }
         return true;
@@ -107,6 +108,7 @@ class ScriptedInstaller extends ScriptedInstallBase
                 store_host VARCHAR(190) NOT NULL DEFAULT '',
                 account_name VARCHAR(190) NOT NULL DEFAULT '',
                 account_details TEXT,
+                sender TEXT,
                 signin_state VARCHAR(64) NOT NULL DEFAULT '',
                 signin_until INT UNSIGNED NOT NULL DEFAULT 0,
                 signin_address VARCHAR(255) NOT NULL DEFAULT '',
@@ -137,6 +139,32 @@ class ScriptedInstaller extends ScriptedInstallBase
             // The countries that the store owner switched off.
             'disabled' => "country CHAR(2) NOT NULL,
                 PRIMARY KEY (country)",
+            // 'state' is asked, made or void. 'request' is kept only until Stamps.com has answered.
+            'labels' => "label_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                orders_id INT UNSIGNED NOT NULL DEFAULT 0,
+                box SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+                account VARCHAR(8) NOT NULL DEFAULT '',
+                state VARCHAR(8) NOT NULL DEFAULT '',
+                date_added DATETIME NOT NULL,
+                made_by VARCHAR(64) NOT NULL DEFAULT '',
+                ship_date DATE NOT NULL DEFAULT '0001-01-01',
+                country CHAR(2) NOT NULL DEFAULT '',
+                service VARCHAR(12) NOT NULL DEFAULT '',
+                stamps_id VARCHAR(64) NOT NULL DEFAULT '',
+                tracking VARCHAR(64) NOT NULL DEFAULT '',
+                weight DECIMAL(10,2) NOT NULL DEFAULT 0,
+                size VARCHAR(40) NOT NULL DEFAULT '',
+                goods_value DECIMAL(12,2) NOT NULL DEFAULT 0,
+                cost DECIMAL(12,2) NOT NULL DEFAULT 0,
+                duties DECIMAL(12,2) NOT NULL DEFAULT 0,
+                request_key CHAR(36) NOT NULL DEFAULT '',
+                request MEDIUMTEXT,
+                voided_at DATETIME NOT NULL DEFAULT '0001-01-01 00:00:00',
+                voided_by VARCHAR(64) NOT NULL DEFAULT '',
+                PRIMARY KEY (label_id),
+                UNIQUE KEY idx_globalpost_request (request_key),
+                KEY idx_globalpost_order (orders_id),
+                KEY idx_globalpost_made (date_added)",
             'log' => "log_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
                 date_added DATETIME NOT NULL,
                 account VARCHAR(8) NOT NULL DEFAULT '',
@@ -151,6 +179,12 @@ class ScriptedInstaller extends ScriptedInstallBase
                 ms INT UNSIGNED NOT NULL DEFAULT 0,
                 PRIMARY KEY (log_id),
                 KEY idx_globalpost_added (date_added)",
+            // The service and the boxes that an order's price at checkout was for. The weight of the goods tells whether the order was changed since.
+            'orders' => "orders_id INT UNSIGNED NOT NULL,
+                service VARCHAR(12) NOT NULL DEFAULT '',
+                goods_weight DECIMAL(12,4) NOT NULL DEFAULT 0,
+                boxes TEXT,
+                PRIMARY KEY (orders_id)",
         ];
         foreach (self::TABLES as $table) {
             if (!$this->executeInstallerSql("CREATE TABLE IF NOT EXISTS " . DB_PREFIX . "globalpost_" . $table . " (" . $columns[$table] . ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci")) {

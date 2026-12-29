@@ -7,7 +7,7 @@
  * @copyright   2026
  * @license     GNU General Public License (GPL) - https://www.zen-cart.com/license/2_0.txt
  * @version     1.0.0
- * @updated     12-26-2026
+ * @updated     12-29-2026
  * @github      https://github.com/CcMarc/GlobalPostShipping
  */
 if (!defined('IS_ADMIN_FLAG')) {
@@ -184,6 +184,10 @@ class globalpost extends ZenShipping
             'ORIGIN' => ['title' => 'Made in', 'value' => 'US', 'about' => 'Country of origin of your goods, two letters.'],
             'HANDLING' => ['title' => 'Handling fee', 'value' => '0', 'about' => 'Added to the price: an amount such as 2.50, or a percentage such as 3%.'],
             'HANDLING_METHOD' => ['title' => 'Handling fee for each', 'value' => 'Order', 'about' => 'An amount can be added once for the order or once for each box.', 'input' => "zen_cfg_select_option(array('Order', 'Box'), "],
+            'LABEL_SIZE' => ['title' => 'Label size', 'value' => '4 x 6', 'about' => '4 x 6 for a label printer, Letter for plain paper.', 'input' => "zen_cfg_select_option(array('4 x 6', 'Letter'), "],
+            'LABEL_STATUS' => ['title' => 'Order status after a label', 'value' => '0', 'about' => 'The status that an order gets when its label is printed. Default leaves it as it is.', 'show' => 'zen_get_order_status_name', 'input' => 'zen_cfg_pull_down_order_statuses('],
+            'LABEL_EMAIL' => ['title' => 'Email the tracking number', 'value' => 'True', 'about' => 'The customer gets your order update email when the label is printed. You can decide otherwise for each label.', 'input' => "zen_cfg_select_option(array('True', 'False'), "],
+            'TRACKING' => ['title' => 'Tracking page', 'value' => 'https://www.goglobalpost.com/track-detail/?t={number}', 'about' => 'The link for your customers. {number} stands for the tracking number.'],
             'TIMEOUT' => ['title' => 'Longest wait for a price', 'value' => '3', 'about' => 'In seconds. After that, checkout goes on with your other shipping methods. One Page Checkout itself gives up after 5, so stay below that.'],
             'NOTICE' => ['title' => 'Email when the sign-in ends', 'value' => 'True', 'about' => 'One email to the store owner when Stamps.com ends the sign-in.', 'input' => "zen_cfg_select_option(array('True', 'False'), "],
             'TAX_CLASS' => ['title' => 'Tax class', 'value' => '0', 'about' => 'Tax on the shipping price.', 'show' => 'zen_get_tax_class_title', 'input' => 'zen_cfg_pull_down_tax_classes('],

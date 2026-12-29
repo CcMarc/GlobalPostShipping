@@ -7,7 +7,7 @@
  * @copyright   2026
  * @license     GNU General Public License (GPL) - https://www.zen-cart.com/license/2_0.txt
  * @version     1.0.0
- * @updated     12-26-2026
+ * @updated     12-29-2026
  * @github      https://github.com/CcMarc/GlobalPostShipping
  */
 if (!defined('IS_ADMIN_FLAG')) {
@@ -62,9 +62,6 @@ $define = [
 
     'GLOBALPOST_CHECKOUT' => 'Checkout',
     'GLOBALPOST_SERVICES' => 'Services',
-    'GLOBALPOST_SERVICE_PLUS' => 'Plus with duties and taxes included',
-    'GLOBALPOST_SERVICE_STANDARD' => 'Standard',
-    'GLOBALPOST_SERVICE_ECONOMY' => 'Economy',
     'GLOBALPOST_COUNTRIES_COUNT' => '%s countries',
     'GLOBALPOST_COUNTRIES_ONE' => '1 country',
     'GLOBALPOST_COUNTRIES_OTHER' => 'all other countries',

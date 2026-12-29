@@ -7,7 +7,7 @@
  * @copyright   2026
  * @license     GNU General Public License (GPL) - https://www.zen-cart.com/license/2_0.txt
  * @version     1.0.0
- * @updated     12-26-2026
+ * @updated     12-29-2026
  * @github      https://github.com/CcMarc/GlobalPostShipping
  */
 if (!defined('IS_ADMIN_FLAG')) {
@@ -37,8 +37,8 @@ class GlobalPostRates
     /** The United States and all it sends domestic mail to. GlobalPost is international only. */
     public const DOMESTIC = ['US', 'PR', 'VI', 'GU', 'AS', 'MP', 'UM', 'FM', 'MH', 'PW'];
 
-    private const POUNDS_PER_KILOGRAM = 2.2046226218;
-    private const CM_PER_INCH = 2.54;
+    public const POUNDS_PER_KILOGRAM = 2.2046226218;
+    public const CM_PER_INCH = 2.54;
     private const REMEMBER_SECONDS = 900;
 
     /** @return string[] the services to ask for, for a customer in this country */
@@ -99,13 +99,34 @@ class GlobalPostRates
             $connection->allowSeconds((int)self::setting('TIMEOUT', '3'));
             $answer = self::ask($connection, $shipment);
             self::log($connection->account(), $shipment, $answer);
-            $known = ['until' => time() + ($answer['offered'] === [] ? 60 : self::REMEMBER_SECONDS), 'offered' => $answer['offered']];
-            $_SESSION['globalpost_prices'] = array_slice([$key => $known] + ($_SESSION['globalpost_prices'] ?? []), 0, 6, true);
+            $known = [
+                'until' => time() + ($answer['offered'] === [] ? 60 : self::REMEMBER_SECONDS),
+                'offered' => $answer['offered'],
+                'country' => $shipment['to']['country_code'] ?? '',
+                'boxes' => $boxes,
+                'weight' => array_sum(array_column($goods, 'weight')),
+            ];
         }
+        $_SESSION['globalpost_prices'] = array_slice([$key => $known] + ($_SESSION['globalpost_prices'] ?? []), 0, 6, true);
 
         // A country that is not on the list yet can turn out to have the duties included.
         $offered = isset($known['offered']['plus']) && !self::isEverywhere() ? ['plus' => $known['offered']['plus']] : $known['offered'];
         return array_map(static fn(array $price): array => ['cost' => round($price['cost'] / $rate, 2), 'days' => $price['days']], $offered);
+    }
+
+    /** Keeps the boxes that the customer's price was for, so that the label starts with the same ones. */
+    public static function keepBoxes(int $order, string $service, string $country): void
+    {
+        global $db;
+        foreach ($_SESSION['globalpost_prices'] ?? [] as $known) {
+            if (isset($known['offered'][$service], $known['weight']) && $known['country'] === strtoupper($country)) {
+                $db->Execute(
+                    "REPLACE INTO " . TABLE_GLOBALPOST_ORDERS . " (orders_id, service, goods_weight, boxes)
+                     VALUES (" . $order . ", '" . zen_db_input($service) . "', " . round($known['weight'], 4) . ", '" . zen_db_input((string)json_encode($known['boxes'])) . "')"
+                );
+                return;
+            }
+        }
     }
 
     /** "5 to 8" for Stamps.com's "5-8". */
@@ -215,17 +236,7 @@ class GlobalPostRates
             if (strtolower((string)($cost['currency'] ?? 'usd')) !== 'usd') {
                 return GlobalPostConnection::text('NOT_DOLLARS');
             }
-            $fees = [];
-            $duties = null;
-            foreach ((array)($cost['cost_details'] ?? []) as $fee) {
-                $name = trim(($fee['fee_code'] ?? '') !== '' ? (string)$fee['fee_code'] : (string)($fee['fee_type'] ?? ''));
-                $amount = (float)($fee['amount'] ?? 0);
-                $fees[$name] = ($fees[$name] ?? 0.0) + $amount;
-                // The service itself has "duties and taxes" in its name.
-                if (($fee['fee_type'] ?? '') !== 'service' && preg_match('/duty|duties|tax|vat|gst/i', $name)) {
-                    $duties = ($duties ?? 0.0) + $amount;
-                }
-            }
+            [$fees, $duties] = self::readFees($cost);
             // Duties count as included only with a line for them. The amount can be zero, as in Hong Kong.
             if ($about['duties'] && $duties === null) {
                 return GlobalPostConnection::text('NO_DUTIES', self::feeList($fees));
@@ -241,6 +252,23 @@ class GlobalPostRates
         return GlobalPostConnection::text('NOT_AVAILABLE');
     }
 
+    /** @return array{0:array<string,float>, 1:?float} the fees by name, and the duties and taxes among them, null without a line for them */
+    public static function readFees(array $cost): array
+    {
+        $fees = [];
+        $duties = null;
+        foreach ((array)($cost['cost_details'] ?? []) as $fee) {
+            $name = trim(($fee['fee_code'] ?? '') !== '' ? (string)$fee['fee_code'] : (string)($fee['fee_type'] ?? ''));
+            $amount = (float)($fee['amount'] ?? 0);
+            $fees[$name] = ($fees[$name] ?? 0.0) + $amount;
+            // The service itself has "duties and taxes" in its name.
+            if (($fee['fee_type'] ?? '') !== 'service' && preg_match('/duty|duties|tax|vat|gst/i', $name)) {
+                $duties = ($duties ?? 0.0) + $amount;
+            }
+        }
+        return [$fees, $duties];
+    }
+
     private static function feeList(array $fees): string
     {
         $list = [];
@@ -250,7 +278,10 @@ class GlobalPostRates
         return $list === [] ? GlobalPostConnection::text('NO_FEES') : implode(', ', $list);
     }
 
-    private static function requestBody(GlobalPostConnection $connection, array $shipment, array $box): array
+    /**
+     * One box as Stamps.com wants it, for a price and for a label. A label also brings 'from', 'ship_date' and 'customs'.
+     */
+    public static function requestBody(GlobalPostConnection $connection, array $shipment, array $box): array
     {
         $share = $box['weight'] / array_sum(array_column($shipment['boxes'], 'weight'));
         $items = [];
@@ -270,8 +301,8 @@ class GlobalPostRates
         }
         return [
             // Stamps.com requires one and refuses a day that is over, by its own clock. Tomorrow is right everywhere.
-            'ship_date' => date('Y-m-d', strtotime('tomorrow')),
-            'from_address' => self::sender($connection),
+            'ship_date' => $shipment['ship_date'] ?? date('Y-m-d', strtotime('tomorrow')),
+            'from_address' => $shipment['from'] ?? self::sender($connection),
             'to_address' => $shipment['to'],
             'package' => [
                 'packaging_type' => 'package',
@@ -282,7 +313,7 @@ class GlobalPostRates
                 'height' => round($box['height'], 2),
                 'dimension_unit' => 'inch',
             ],
-            'customs' => [
+            'customs' => ($shipment['customs'] ?? []) + [
                 'contents_type' => 'merchandise',
                 'contents_description' => $shipment['goods'][0]['description'],
                 'non_delivery_option' => 'return_to_sender',
@@ -292,7 +323,7 @@ class GlobalPostRates
     }
 
     /** The account's own address when it has the store's ZIP code, otherwise the store's name and ZIP code. */
-    private static function sender(GlobalPostConnection $connection): array
+    public static function sender(GlobalPostConnection $connection): array
     {
         $zip = substr((string)preg_replace('/\D/', '', defined('SHIPPING_ORIGIN_ZIP') ? (string)SHIPPING_ORIGIN_ZIP : ''), 0, 5);
         $own = (array)($connection->info()['details']['address'] ?? []);
@@ -356,7 +387,7 @@ class GlobalPostRates
     }
 
     /** One line for each HS code and country of origin. */
-    private static function goods(object $order, float $rate): array
+    public static function goods(object $order, float $rate): array
     {
         global $zco_notifier;
         $toPounds = defined('SHIPPING_WEIGHT_UNITS') && SHIPPING_WEIGHT_UNITS === 'kgs' ? self::POUNDS_PER_KILOGRAM : 1.0;
@@ -367,14 +398,15 @@ class GlobalPostRates
             }
             $quantity = (float)($product['qty'] ?? $product['quantity'] ?? 0);
             $code = GlobalPostCodes::forProduct((int)($product['id'] ?? 0), (array)($product['attributes'] ?? []));
-            $name = htmlspecialchars_decode(strip_tags((string)($product['name'] ?? '')));
+            $name = html_entity_decode(strip_tags((string)($product['name'] ?? '')), ENT_QUOTES, CHARSET);
             $lines[] = [
                 'product' => (int)($product['id'] ?? 0),
                 'description' => mb_substr($code['description'] ?: $name, 0, 50),
                 'value' => ((float)($product['final_price'] ?? $product['price'] ?? 0) * $quantity + (float)($product['onetime_charges'] ?? 0)) * $rate,
-                'weight' => (float)($product['weight'] ?? 0) * $quantity * $toPounds,
+                'weight' => (float)($product['weight'] ?? $product['products_weight'] ?? 0) * $quantity * $toPounds,
                 'hs_code' => $code['hs_code'],
                 'origin' => $code['origin'],
+                'pieces' => $quantity,
             ];
         }
         $zco_notifier->notify('NOTIFY_GLOBALPOST_GOODS', $order, $lines);
@@ -385,9 +417,10 @@ class GlobalPostRates
             if (isset($goods[$key])) {
                 $goods[$key]['value'] += $line['value'];
                 $goods[$key]['weight'] += $line['weight'];
+                $goods[$key]['pieces'] += $line['pieces'] ?? 1;
             } else {
                 unset($line['product']);
-                $goods[$key] = $line;
+                $goods[$key] = $line + ['pieces' => 1];
             }
         }
         return array_values($goods);
@@ -416,7 +449,7 @@ class GlobalPostRates
     }
 
     /** US dollars for one unit of the store's default currency, 0 when the store has no US dollar. */
-    private static function dollarRate(): float
+    public static function dollarRate(): float
     {
         global $currencies;
         if (DEFAULT_CURRENCY === 'USD') {
@@ -425,7 +458,7 @@ class GlobalPostRates
         return is_object($currencies) && $currencies->is_set('USD') ? (float)$currencies->get_value('USD') : 0.0;
     }
 
-    private static function storeUsesCentimeters(): bool
+    public static function storeUsesCentimeters(): bool
     {
         return defined('SHIPPING_DIMENSION_UNITS') && stripos((string)SHIPPING_DIMENSION_UNITS, 'cent') === 0;
     }

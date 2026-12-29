@@ -7,7 +7,7 @@
  * @copyright   2026
  * @license     GNU General Public License (GPL) - https://www.zen-cart.com/license/2_0.txt
  * @version     1.0.0
- * @updated     12-26-2026
+ * @updated     12-29-2026
  * @github      https://github.com/CcMarc/GlobalPostShipping
  */
 if (!defined('IS_ADMIN_FLAG')) {
@@ -16,12 +16,22 @@ if (!defined('IS_ADMIN_FLAG')) {
 
 /**
  * Takes the shipping modules that GlobalPost replaces out of the list, and switches them back on.
+ * Keeps the boxes of an order that goes by GlobalPost.
  */
 class zcObserverGlobalpost extends base
 {
     public function __construct()
     {
-        $this->attach($this, ['NOTIFY_SHIPPING_MODULE_GET_ALL_QUOTES']);
+        $this->attach($this, ['NOTIFY_SHIPPING_MODULE_GET_ALL_QUOTES', 'NOTIFY_ORDER_DURING_CREATE_ADDED_ORDER_HEADER']);
+    }
+
+    public function updateNotifyOrderDuringCreateAddedOrderHeader(&$class, $eventID, $header)
+    {
+        [$module, $service] = explode('_', (string)($_SESSION['shipping']['id'] ?? ''), 2) + ['', ''];
+        if ($module === 'globalpost' && ($header['shipping_module_code'] ?? '') === $module) {
+            require_once dirname(__DIR__) . '/GlobalPostRates.php';
+            GlobalPostRates::keepBoxes((int)$header['orders_id'], $service, (string)($class->delivery['country']['iso_code_2'] ?? ''));
+        }
     }
 
     public function updateNotifyShippingModuleGetAllQuotes(&$class, $eventID, $unused, &$quotes)

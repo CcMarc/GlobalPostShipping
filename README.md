@@ -1,6 +1,6 @@
 # GlobalPost Shipping for Zen Cart
 
-![GlobalPostShipping](https://socialify.git.ci/CcMarc/GlobalPostShipping/image?custom_description=Live+GlobalPost+prices+at+checkout+for+international+orders%2C+with+duties+and+taxes+included&description=1&font=Inter&forks=1&issues=1&language=1&name=1&owner=0&pattern=Signal&pulls=1&stargazers=1&theme=Auto)
+![GlobalPostShipping](https://socialify.git.ci/CcMarc/GlobalPostShipping/image?custom_description=Live+GlobalPost+prices+at+checkout+for+international+orders%2C+and+labels+from+the+order+page&description=1&font=Inter&forks=1&issues=1&language=1&name=1&owner=0&pattern=Signal&pulls=1&stargazers=1&theme=Auto)
 
 [![Version](https://badgen.net/badge/version/v1.0.0/0e8a16)](https://github.com/CcMarc/GlobalPostShipping/blob/main/CHANGELOG.md) [![PHP](https://badgen.net/badge/php/8.0%2B/777BB4)](https://www.php.net/)
 [![Zen Cart](https://badgen.net/badge/zen%20cart/2.1.0%2B/F6851F)](https://www.zen-cart.com/)
@@ -12,14 +12,14 @@
 > Not released yet. The plugin is still being tested with real Stamps.com
 > prices. The first release will be on the Releases page.
 
-Live GlobalPost prices at checkout for orders that leave the United States.
-Where GlobalPost sells it that way, the duties and taxes are already in the
-price, and nothing is due at the door.
+Live GlobalPost prices at checkout for orders that leave the United States,
+and the labels for them from the order page. Where GlobalPost sells it that
+way, the duties and taxes are already in the price, and nothing is due at the
+door.
 
-GlobalPost is the international carrier behind Stamps.com and Endicia. You
-print its labels there, with the account you already have. This plugin
-brings the same prices to your Zen Cart checkout, so an international
-customer pays what the label costs.
+GlobalPost is the international carrier behind Stamps.com and Endicia. This
+plugin uses the account you already have there. An international customer pays
+what the label costs, and you print it without leaving your store's admin.
 
 ## How it presents
 
@@ -40,14 +40,19 @@ customer pays what the label costs.
   export for stores with thousands of them.
 - **Countries**: a list that keeps itself up to date, with a switch for each
   country.
+- **Labels**: a button on every order that goes abroad. It opens a form with
+  the address, the box and the customs form filled in already. One click
+  prints the label and sends the tracking number to the customer.
 - **Admin**: one entry under Tools with the keys, the sign-in, a form to try
-  a price, the last prices customers were shown, the HS codes and the
-  countries. The settings are where Zen Cart has them, under Modules >
+  a price, the last prices customers were shown, the HS codes, the countries
+  and the labels. The settings are where Zen Cart has them, under Modules >
   Shipping.
 
 ![Checkout in a country with duties included](images/checkout.png)
 
 ![Checkout in another country](images/checkout-standard.png)
+
+![The label for an order](images/label.png)
 
 ![The admin page](images/console.png)
 
@@ -74,7 +79,7 @@ first.
    settings. "What you sell, for customs" and "HS code" matter most.
 4. Connect it to Stamps.com, see below.
 
-The installer creates five tables and registers the admin pages. It writes no
+The installer creates seven tables and registers the admin pages. It writes no
 store file. Checkout stays as it is until you are signed in.
 
 ## Upgrade
@@ -158,8 +163,41 @@ get domestic mail, so GlobalPost is never offered there.
   number) and the country of origin. The settings hold them for every product.
   Without an HS code there is no price with duties.
 
-Declare the same values and HS codes when you print the label. Then the label
-costs what the customer paid.
+The label form starts with the same boxes, values and HS codes. Keep them, and
+the label costs what the customer paid.
+
+## Labels
+
+Open an order that goes abroad and press **GlobalPost label**. Check the form,
+change what you like, and press **Print label**. The label is paid from the
+balance of your Stamps.com account.
+
+- **The price** is there before you buy, and it follows every change. If
+  Stamps.com has another one by the time you press the button, you see that
+  first.
+- **After printing**, the tracking number is in the history of the order, with
+  a link to the tracking page. The customer gets it by email, and the order a
+  new status, as you set it.
+- **Several boxes**: each gets its own label.
+- **Print sample** is for trying your printer. It costs nothing and is not
+  valid for shipping.
+- **Paper**: 4 x 6 inches for a label printer, or Letter. It is in the
+  settings, with the order status, the email and the tracking page.
+
+An order that was placed with another shipping method can go by GlobalPost
+too. The form tells you when that customer has paid for duties and taxes
+included, and when the items of an order were changed after checkout.
+
+The **Labels** tab lists every label with its cost. There, and behind the
+button on the order, you can print one again or void it. Stamps.com decides
+how long each is possible.
+
+If the connection breaks while a label is made, the list says **no answer
+yet**. Press **Ask again**: if the label was made, you get it, and it is not
+paid for twice.
+
+Admins with a profile of their own need **GlobalPost Shipping, labels** ticked
+under Admins > Admin Profiles.
 
 ## HS codes
 
@@ -206,9 +244,13 @@ are saved. "Products without their own" in the list shows what is left.
 
 ## Data and privacy
 
-For a price, Stamps.com gets the city, province, postal code and country of
-the delivery address, the boxes, and the goods as described above. It does
-not get the customer's name, street, phone number or email.
+For a price at checkout, Stamps.com gets the city, province, postal code and
+country of the delivery address, the boxes, and the goods as described above.
+The customer's name, street, phone number and email go there only with the
+label, and for its price on the label page.
+
+The plugin stores no label file. Its list of labels has the order number, the
+tracking number, the service, the size, the cost and the admin who made it.
 
 The client secret and the sign-in are stored encrypted. The key is made from
 the database password in `configure.php`, so a copy of the database alone
@@ -216,9 +258,10 @@ does not give them away. After a change of that password, enter the keys and
 sign in again. A copy of your database on another server, such as a staging
 store, does not use your live sign-in: sign in there separately.
 
-Five tables: `globalpost_accounts`, `globalpost_codes`, `globalpost_countries`,
-`globalpost_disabled`, and `globalpost_log`, the prices of the last 90 days
-with country, weight and value, without names or addresses.
+Seven tables: `globalpost_accounts`, `globalpost_codes`, `globalpost_countries`,
+`globalpost_disabled`, `globalpost_labels`, `globalpost_orders` (the service
+and the boxes of each GlobalPost order), and `globalpost_log`, the prices of
+the last 90 days with country, weight and value, without names or addresses.
 
 ## For plugin authors
 
@@ -229,6 +272,15 @@ with country, weight and value, without names or addresses.
   `hs_code` and `origin`. Use it when your store keeps HS codes elsewhere.
 - `NOTIFY_SHIPPING_GLOBALPOST_UPDATE_STATUS` (`[]`, `&$enabled`): switch the
   module off for an order.
+- `NOTIFY_GLOBALPOST_LABEL_DRAFT` (`$order`, `&$draft`): what the label form
+  starts with, for example another reference number.
+- `NOTIFY_GLOBALPOST_LABEL_REQUEST` (`$shipment`, `&$request`): the request
+  for a label, before it goes to Stamps.com.
+- `NOTIFY_GLOBALPOST_LABEL_MADE` and `NOTIFY_GLOBALPOST_LABEL_VOIDED`
+  (`$label`): the label with `orders_id`, `tracking`, `service`, `cost` and
+  `account` (live or test). Use them to pass the tracking number on.
+- `NOTIFY_GLOBALPOST_REQUEST` (`['method', 'path']`, `&$refusal`): every
+  request to Stamps.com. It is not sent when you put a reason into `$refusal`.
 - `globalpost_duties_countries()`: the two-letter codes of the countries where
   checkout includes duties and taxes right now, for a shipping information
   page of your own.
@@ -256,8 +308,8 @@ All page text lives in language files, in
 - `catalog/includes/languages/english/lang.globalpost_connect.php`: the page
   after the sign-in.
 - `admin/includes/languages/english/lang.globalpost_console.php`,
-  `lang.globalpost_codes.php` and `lang.globalpost_countries.php`: the admin
-  pages.
+  `lang.globalpost_codes.php`, `lang.globalpost_countries.php` and
+  `lang.globalpost_labels.php`: the admin pages.
 - `admin/includes/languages/english/extra_definitions/`: the menu entry, the
   settings, and the name and description shown in Plugin Manager.
 
@@ -276,9 +328,10 @@ with the plugin.
 Plugin Manager > Un-Install removes the settings, the keys, the sign-in, the
 list of countries and the admin pages. No store file is touched.
 
-Your HS codes stay, so they are there again after another install. If you
-remove the plugin for good, delete the table `globalpost_codes` (with your
-table prefix, if you use one).
+Your HS codes and the list of your labels stay, so they are there again after
+another install. If you remove the plugin for good, delete the tables
+`globalpost_codes` and `globalpost_labels` (with your table prefix, if you use
+one).
 
 ## Support
 

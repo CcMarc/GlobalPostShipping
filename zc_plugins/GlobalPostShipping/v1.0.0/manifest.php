@@ -7,7 +7,7 @@
  * @copyright   2026
  * @license     GNU General Public License (GPL) - https://www.zen-cart.com/license/2_0.txt
  * @version     1.0.0
- * @updated     12-26-2026
+ * @updated     12-29-2026
  * @github      https://github.com/CcMarc/GlobalPostShipping
  */
 if (!defined('IS_ADMIN_FLAG')) {
@@ -17,7 +17,7 @@ if (!defined('IS_ADMIN_FLAG')) {
 return [
     'pluginVersion'     => 'v1.0.0',
     'pluginName'        => 'GlobalPost Shipping',
-    'pluginDescription' => 'Live GlobalPost prices at checkout for orders that leave the United States, with the duties and taxes included where GlobalPost sells it that way. Uses the store\'s own Stamps.com or Endicia account.',
+    'pluginDescription' => 'Live GlobalPost prices at checkout for orders that leave the United States, with the duties and taxes included where GlobalPost sells it that way, and its labels from the order page. Uses the store\'s own Stamps.com or Endicia account.',
     'pluginAuthor'      => 'Marcopolo',
     'pluginId'          => 0,
     'zcVersions'        => ['v210', 'v211', 'v222', 'v223'],

@@ -7,7 +7,7 @@
  * @copyright   2026
  * @license     GNU General Public License (GPL) - https://www.zen-cart.com/license/2_0.txt
  * @version     1.0.0
- * @updated     12-26-2026
+ * @updated     12-29-2026
  * @github      https://github.com/CcMarc/GlobalPostShipping
  */
 if (!defined('IS_ADMIN_FLAG')) {
@@ -18,6 +18,7 @@ $define = [
     'BOX_GLOBALPOST_CONSOLE' => 'GlobalPost Shipping',
     'BOX_GLOBALPOST_CODES' => 'GlobalPost Shipping, HS codes',
     'BOX_GLOBALPOST_COUNTRIES' => 'GlobalPost Shipping, countries',
+    'BOX_GLOBALPOST_LABELS' => 'GlobalPost Shipping, labels',
 
     'GLOBALPOST_LIVE' => 'Live account',
     'GLOBALPOST_TEST' => 'Test account',
@@ -32,6 +33,14 @@ $define = [
     'GLOBALPOST_COUNTRIES_ALL' => 'Choose the countries',
     'GLOBALPOST_COUNTRIES_SOME' => 'Choose the countries (disabled: %s)',
     'GLOBALPOST_COUNTRIES_NEW' => 'New: %s',
+    'GLOBALPOST_LABELS' => 'Labels',
+    'GLOBALPOST_LABEL_BUTTON' => 'GlobalPost label',
+    'GLOBALPOST_LABEL_MADE' => 'printed',
+    'GLOBALPOST_LABEL_VOID' => 'voided',
+    'GLOBALPOST_LABEL_ASKED' => 'no answer yet',
+    'GLOBALPOST_SERVICE_PLUS' => 'Plus with duties and taxes included',
+    'GLOBALPOST_SERVICE_STANDARD' => 'Standard',
+    'GLOBALPOST_SERVICE_ECONOMY' => 'Economy',
     'GLOBALPOST_INCLUDED' => 'Duties included',
     'GLOBALPOST_INCLUDED_ABOUT' => 'Countries where the price of GlobalPost Plus includes the duties and taxes. The list keeps itself up to date: it starts with the ones known to have it, and any other joins when a customer from there gets such a price. In the rest, customers see Standard and Economy if you offer them, or your other shipping methods.',
 
@@ -76,6 +85,18 @@ $define = [
 
     'CFGTITLE_MODULE_SHIPPING_GLOBALPOST_HANDLING_METHOD' => 'Handling fee for each',
     'CFGDESC_MODULE_SHIPPING_GLOBALPOST_HANDLING_METHOD' => 'An amount can be added once for the order or once for each box.',
+
+    'CFGTITLE_MODULE_SHIPPING_GLOBALPOST_LABEL_SIZE' => 'Label size',
+    'CFGDESC_MODULE_SHIPPING_GLOBALPOST_LABEL_SIZE' => '4 x 6 for a label printer, Letter for plain paper.',
+
+    'CFGTITLE_MODULE_SHIPPING_GLOBALPOST_LABEL_STATUS' => 'Order status after a label',
+    'CFGDESC_MODULE_SHIPPING_GLOBALPOST_LABEL_STATUS' => 'The status that an order gets when its label is printed. Default leaves it as it is.',
+
+    'CFGTITLE_MODULE_SHIPPING_GLOBALPOST_LABEL_EMAIL' => 'Email the tracking number',
+    'CFGDESC_MODULE_SHIPPING_GLOBALPOST_LABEL_EMAIL' => 'The customer gets your order update email when the label is printed. You can decide otherwise for each label.',
+
+    'CFGTITLE_MODULE_SHIPPING_GLOBALPOST_TRACKING' => 'Tracking page',
+    'CFGDESC_MODULE_SHIPPING_GLOBALPOST_TRACKING' => 'The link for your customers. {number} stands for the tracking number.',
 
     'CFGTITLE_MODULE_SHIPPING_GLOBALPOST_TIMEOUT' => 'Longest wait for a price',
     'CFGDESC_MODULE_SHIPPING_GLOBALPOST_TIMEOUT' => 'In seconds. After that, checkout goes on with your other shipping methods. One Page Checkout itself gives up after 5, so stay below that.',

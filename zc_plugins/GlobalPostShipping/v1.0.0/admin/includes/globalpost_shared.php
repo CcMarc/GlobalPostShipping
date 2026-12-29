@@ -7,7 +7,7 @@
  * @copyright   2026
  * @license     GNU General Public License (GPL) - https://www.zen-cart.com/license/2_0.txt
  * @version     1.0.0
- * @updated     12-26-2026
+ * @updated     12-29-2026
  * @github      https://github.com/CcMarc/GlobalPostShipping
  */
 if (!defined('IS_ADMIN_FLAG')) {
@@ -43,7 +43,7 @@ $gpBadge = static function () use ($gpCheckout, $gpPlus): string {
     return $new > 0 ? ' <span class="gp-badge" title="' . sprintf(GLOBALPOST_COUNTRIES_NEW, $new) . '">' . $new . '</span>' : '';
 };
 
-/** The heading and the tabs. $active is an account, 'codes' or 'countries'. */
+/** The heading and the tabs. $active is an account, 'codes', 'countries' or 'labels'. */
 $gpHeading = static function (string $active) use ($gpEsc, $gpTip, $gpInstalled, $gpCheckout, $gpBadge): string {
     $tabs = [];
     foreach ([GlobalPostConnection::LIVE => GLOBALPOST_LIVE, GlobalPostConnection::TEST => GLOBALPOST_TEST] as $account => $name) {
@@ -51,6 +51,7 @@ $gpHeading = static function (string $active) use ($gpEsc, $gpTip, $gpInstalled,
     }
     $tabs['codes'] = [zen_href_link(FILENAME_GLOBALPOST_CODES), GLOBALPOST_CODES];
     $tabs['countries'] = [zen_href_link(FILENAME_GLOBALPOST_COUNTRIES), GLOBALPOST_COUNTRIES . $gpBadge()];
+    $tabs['labels'] = [zen_href_link(FILENAME_GLOBALPOST_LABELS), GLOBALPOST_LABELS];
     $list = '';
     foreach ($tabs as $tab => [$address, $name]) {
         $list .= '<li' . ($tab === $active ? ' class="active"' : '') . '><a href="' . $address . '"' . ($tab === $active ? ' aria-current="page"' : '') . '>' . $name . '</a></li>';
