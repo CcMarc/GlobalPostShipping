@@ -321,6 +321,21 @@ class GlobalPostConnection
         return $this->call([['method' => 'PUT', 'path' => $path, 'body' => null]])[0];
     }
 
+    /** @return string a file whose address came with an answer, or nothing. The token stays here. */
+    public function download(string $address): string
+    {
+        $handle = curl_init($address);
+        curl_setopt_array($handle, [
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+            CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS => 3,
+            CURLOPT_MAXFILESIZE => 10000000,
+        ] + $this->options($this->secondsLeft()));
+        $file = curl_exec($handle);
+        return is_string($file) && curl_getinfo($handle, CURLINFO_RESPONSE_CODE) === 200 ? $file : '';
+    }
+
     private function call(array $requests): array
     {
         global $zco_notifier;
@@ -536,12 +551,7 @@ class GlobalPostConnection
         foreach ($requests as $i => $request) {
             $headers = array_merge($request['headers'], ['Accept: application/json']);
             $handle = curl_init($request['url']);
-            $options = [
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_CONNECTTIMEOUT_MS => (int)ceil($this->secondsLeft() * 1000),
-                CURLOPT_TIMEOUT_MS => (int)ceil($seconds * 1000),
-                CURLOPT_USERAGENT => 'Zen Cart GlobalPostShipping',
-            ];
+            $options = $this->options($seconds);
             if ($request['method'] === 'POST') {
                 $headers[] = 'Content-Type: application/json';
                 $options[CURLOPT_POST] = true;
@@ -549,17 +559,28 @@ class GlobalPostConnection
             } elseif ($request['method'] !== 'GET') {
                 $options[CURLOPT_CUSTOMREQUEST] = $request['method'];
             }
-            if (defined('CURL_PROXY_REQUIRED') && CURL_PROXY_REQUIRED === 'True') {
-                $options[CURLOPT_HTTPPROXYTUNNEL] = !defined('CURL_PROXY_TUNNEL_FLAG') || strtoupper((string)CURL_PROXY_TUNNEL_FLAG) !== 'FALSE';
-                $options[CURLOPT_PROXYTYPE] = CURLPROXY_HTTP;
-                $options[CURLOPT_PROXY] = CURL_PROXY_SERVER_DETAILS;
-            }
             $options[CURLOPT_HTTPHEADER] = $headers;
             curl_setopt_array($handle, $options);
             curl_multi_add_handle($multi, $handle);
             $handles[$i] = $handle;
         }
         return [$multi, $handles];
+    }
+
+    private function options(float $seconds): array
+    {
+        $options = [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT_MS => (int)ceil($this->secondsLeft() * 1000),
+            CURLOPT_TIMEOUT_MS => (int)ceil($seconds * 1000),
+            CURLOPT_USERAGENT => 'Zen Cart GlobalPostShipping',
+        ];
+        if (defined('CURL_PROXY_REQUIRED') && CURL_PROXY_REQUIRED === 'True') {
+            $options[CURLOPT_HTTPPROXYTUNNEL] = !defined('CURL_PROXY_TUNNEL_FLAG') || strtoupper((string)CURL_PROXY_TUNNEL_FLAG) !== 'FALSE';
+            $options[CURLOPT_PROXYTYPE] = CURLPROXY_HTTP;
+            $options[CURLOPT_PROXY] = CURL_PROXY_SERVER_DETAILS;
+        }
+        return $options;
     }
 
     /** @return bool whether a request is still under way */

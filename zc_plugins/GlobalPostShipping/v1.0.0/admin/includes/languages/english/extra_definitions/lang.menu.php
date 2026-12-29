@@ -16,6 +16,6 @@ if (!defined('IS_ADMIN_FLAG')) {
 
 $define = [
     'ADMIN_PLUGIN_MANAGER_NAME_FOR_GLOBALPOSTSHIPPING' => 'GlobalPost Shipping',
-    'ADMIN_PLUGIN_MANAGER_DESCRIPTION_FOR_GLOBALPOSTSHIPPING' => 'Live GlobalPost prices at checkout for orders that leave the United States, with the duties and taxes included where GlobalPost sells it that way, and its labels from the order page. Uses the store\'s own Stamps.com or Endicia account.',
+    'ADMIN_PLUGIN_MANAGER_DESCRIPTION_FOR_GLOBALPOSTSHIPPING' => 'Live GlobalPost prices at checkout for orders that leave the United States, with the duties and taxes included where GlobalPost sells it that way, its labels from the order page, and the SCAN form for the end of the day. Uses the store\'s own Stamps.com or Endicia account.',
 ];
 return $define;

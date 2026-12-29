@@ -13,9 +13,9 @@
 > prices. The first release will be on the Releases page.
 
 Live GlobalPost prices at checkout for orders that leave the United States,
-and the labels for them from the order page. Where GlobalPost sells it that
-way, the duties and taxes are already in the price, and nothing is due at the
-door.
+the labels for them from the order page, and the SCAN form at the end of the
+day. Where GlobalPost sells it that way, the duties and taxes are already in
+the price, and nothing is due at the door.
 
 GlobalPost is the international carrier behind Stamps.com and Endicia. This
 plugin uses the account you already have there. An international customer pays
@@ -43,16 +43,20 @@ what the label costs, and you print it without leaving your store's admin.
 - **Labels**: a button on every order that goes abroad. It opens a form with
   the address, the box and the customs form filled in already. One click
   prints the label and sends the tracking number to the customer.
+- **End of day**: a button for the SCAN form, one barcode for all USPS
+  packages of the day, no matter where you printed their labels.
 - **Admin**: one entry under Tools with the keys, the sign-in, a form to try
-  a price, the last prices customers were shown, the HS codes, the countries
-  and the labels. The settings are where Zen Cart has them, under Modules >
-  Shipping.
+  a price, the last prices customers were shown, the HS codes, the countries,
+  the labels and the SCAN form. The settings are where Zen Cart has them,
+  under Modules > Shipping.
 
 ![Checkout in a country with duties included](images/checkout.png)
 
 ![Checkout in another country](images/checkout-standard.png)
 
 ![The label for an order](images/label.png)
+
+![The end of the day](images/end-of-day.png)
 
 ![The admin page](images/console.png)
 
@@ -79,7 +83,7 @@ first.
    settings. "What you sell, for customs" and "HS code" matter most.
 4. Connect it to Stamps.com, see below.
 
-The installer creates seven tables and registers the admin pages. It writes no
+The installer creates eight tables and registers the admin pages. It writes no
 store file. Checkout stays as it is until you are signed in.
 
 ## Upgrade
@@ -196,8 +200,26 @@ If the connection breaks while a label is made, the list says **no answer
 yet**. Press **Ask again**: if the label was made, you get it, and it is not
 paid for twice.
 
-Admins with a profile of their own need **GlobalPost Shipping, labels** ticked
-under Admins > Admin Profiles.
+## End of day
+
+The **End of day** tab makes the SCAN form: one sheet with one barcode for all
+USPS packages of a day. The carrier scans it instead of every package.
+
+Press **Print SCAN form** when the labels of the day are done. Stamps.com
+collects them itself: every label on your account with this ship date and ZIP
+code, whether you printed it here, at stamps.com or in other software.
+
+- **On the same day**: there is no form for a day that is over. Make it before
+  9 pm.
+- **Void first**: a label that is on a form cannot be refunded any more.
+- **More labels later**: another form for the same day takes only the ones
+  that are not on a form yet.
+- **Print again** gives you the same form for 30 days.
+
+If the connection breaks while a form is made, **Ask again** works here too.
+
+Admins with a profile of their own need **GlobalPost Shipping, labels** and
+**GlobalPost Shipping, end of day** ticked under Admins > Admin Profiles.
 
 ## HS codes
 
@@ -250,7 +272,9 @@ The customer's name, street, phone number and email go there only with the
 label, and for its price on the label page.
 
 The plugin stores no label file. Its list of labels has the order number, the
-tracking number, the service, the size, the cost and the admin who made it.
+tracking number, the service, the size, the cost and the admin who made it. A
+copy of each SCAN form stays for 30 days. It has your address and the number
+of packages, but no customers.
 
 The client secret and the sign-in are stored encrypted. The key is made from
 the database password in `configure.php`, so a copy of the database alone
@@ -258,10 +282,11 @@ does not give them away. After a change of that password, enter the keys and
 sign in again. A copy of your database on another server, such as a staging
 store, does not use your live sign-in: sign in there separately.
 
-Seven tables: `globalpost_accounts`, `globalpost_codes`, `globalpost_countries`,
-`globalpost_disabled`, `globalpost_labels`, `globalpost_orders` (the service
-and the boxes of each GlobalPost order), and `globalpost_log`, the prices of
-the last 90 days with country, weight and value, without names or addresses.
+Eight tables: `globalpost_accounts`, `globalpost_codes`, `globalpost_countries`,
+`globalpost_disabled`, `globalpost_forms` (the SCAN forms),
+`globalpost_labels`, `globalpost_orders` (the service and the boxes of each
+GlobalPost order), and `globalpost_log`, the prices of the last 90 days with
+country, weight and value, without names or addresses.
 
 ## For plugin authors
 
@@ -308,10 +333,12 @@ All page text lives in language files, in
 - `catalog/includes/languages/english/lang.globalpost_connect.php`: the page
   after the sign-in.
 - `admin/includes/languages/english/lang.globalpost_console.php`,
-  `lang.globalpost_codes.php`, `lang.globalpost_countries.php` and
-  `lang.globalpost_labels.php`: the admin pages.
+  `lang.globalpost_codes.php`, `lang.globalpost_countries.php`,
+  `lang.globalpost_labels.php` and `lang.globalpost_forms.php`: the admin
+  pages.
 - `admin/includes/languages/english/extra_definitions/`: the menu entry, the
-  settings, and the name and description shown in Plugin Manager.
+  settings, words that several pages share, and the name and description shown
+  in Plugin Manager.
 
 The installer's messages are in `Installer/languages/english/main.php`.
 
@@ -326,7 +353,8 @@ with the plugin.
 ## Uninstall
 
 Plugin Manager > Un-Install removes the settings, the keys, the sign-in, the
-list of countries and the admin pages. No store file is touched.
+list of countries, the SCAN forms and the admin pages. No store file is
+touched.
 
 Your HS codes and the list of your labels stay, so they are there again after
 another install. If you remove the plugin for good, delete the tables

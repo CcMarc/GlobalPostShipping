@@ -14,23 +14,16 @@ if (!defined('IS_ADMIN_FLAG')) {
     die('Illegal Access');
 }
 
-require_once dirname(__DIR__, 3) . '/catalog/includes/classes/GlobalPostRates.php';
-
-/** Stamps.com did not say whether it made the label. */
-class GlobalPostUnanswered extends GlobalPostException
-{
-}
+require_once __DIR__ . '/GlobalPostPaper.php';
 
 /**
  * GlobalPost labels for the store's orders.
  *
  * The label itself is not stored. It goes to the browser, and Stamps.com gives it again for another print.
  */
-class GlobalPostLabels
+class GlobalPostLabels extends GlobalPostPaper
 {
-    /** The states of a label: Stamps.com has been asked for it, it is made, it is voided. */
-    public const ASKED = 'asked';
-    public const MADE = 'made';
+    /** The third state of a label. */
     public const VOID = 'void';
 
     public const CONTENTS = ['merchandise', 'gift', 'sample', 'documents', 'returned_goods', 'other'];
@@ -40,11 +33,10 @@ class GlobalPostLabels
     public const NEW_PRICE = 1;
     public const HAS_LABEL = 2;
 
+    protected const TABLE = TABLE_GLOBALPOST_LABELS;
+    protected const ID = 'label_id';
     private const MAX_POUNDS = 70;
-    private const WAIT_SECONDS = 45;
     private const PRICE_SECONDS = 1800;
-    /** Stamps.com repeats its answer to a request for a day. */
-    private const REPEAT_SECONDS = 82800;
 
     /** What the form starts with for one box of an order. */
     public static function draft(GlobalPostConnection $connection, object $order, int $number): array
@@ -144,14 +136,6 @@ class GlobalPostLabels
         }
         $code = (int)($to['zone_id'] ?? 0) > 0 ? (string)zen_get_zone_code((int)$to['country']['id'], (int)$to['zone_id'], '') : '';
         return $code !== '' ? $code : (string)($to['state'] ?? '');
-    }
-
-    /** The one of the last label, otherwise the address of the Stamps.com account. */
-    private static function sender(GlobalPostConnection $connection): array
-    {
-        $sender = $connection->sender() ?: GlobalPostRates::sender($connection);
-        $phone = defined('STORE_TELEPHONE_CUSTSERVICE') ? trim((string)STORE_TELEPHONE_CUSTSERVICE) : '';
-        return $sender + ($phone !== '' ? ['phone' => $phone] : []);
     }
 
     /**
@@ -261,8 +245,8 @@ class GlobalPostLabels
             throw new GlobalPostException($missing);
         }
         $connection->allowSeconds(self::WAIT_SECONDS);
-        $reply = $connection->postOnce('labels', self::request($connection, $shipment, $service, $reference, true), GlobalPostConnection::uuid());
-        return self::documents($reply);
+        $reply = $connection->postOnce('labels', self::body($connection, $shipment, $service, $reference, true), GlobalPostConnection::uuid());
+        return self::documents($reply, self::names());
     }
 
     /**
@@ -274,7 +258,7 @@ class GlobalPostLabels
      */
     public static function buy(GlobalPostConnection $connection, array $shipment, string $service, string $reference, float $shown, string $key, array $for): array
     {
-        if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', $key) || !isset(GlobalPostRates::SERVICES[$service])) {
+        if (!self::isKey($key) || !isset(GlobalPostRates::SERVICES[$service])) {
             throw new GlobalPostException(GLOBALPOST_MISSING_SERVICE);
         }
         $box = $for['orders_id'] . '-' . $for['box'];
@@ -310,7 +294,7 @@ class GlobalPostLabels
                 'duties' => $price['duties'] ?? 0,
                 'request_key' => $key,
                 'request' => (string)json_encode(
-                    ['body' => self::request($connection, $shipment, $service, $reference, false), 'status' => $for['status'], 'email' => $for['email']],
+                    ['body' => self::body($connection, $shipment, $service, $reference, false), 'status' => $for['status'], 'email' => $for['email']],
                     JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PRESERVE_ZERO_FRACTION
                 ),
             ]);
@@ -341,11 +325,6 @@ class GlobalPostLabels
         }
     }
 
-    public static function canAskAgain(array $label): bool
-    {
-        return $label['state'] === self::ASKED && strtotime($label['date_added']) > time() - self::REPEAT_SECONDS;
-    }
-
     /** The price that the page showed for exactly this shipment. Any other one has to be shown first. */
     private static function shownPrice(GlobalPostConnection $connection, array $shipment, string $service, float $shown): array
     {
@@ -366,7 +345,8 @@ class GlobalPostLabels
         return $price;
     }
 
-    private static function request(GlobalPostConnection $connection, array $shipment, string $service, string $reference, bool $sample): array
+    /** The body of the request for a label. */
+    private static function body(GlobalPostConnection $connection, array $shipment, string $service, string $reference, bool $sample): array
     {
         global $zco_notifier;
         $request = ['service_type' => GlobalPostRates::SERVICES[$service]['type']]
@@ -388,49 +368,34 @@ class GlobalPostLabels
     /** @param bool $first whether this is the first time that Stamps.com gets this request */
     private static function send(GlobalPostConnection $connection, array $label, bool $first): array
     {
-        $connection->allowSeconds(self::WAIT_SECONDS);
-        ignore_user_abort(true);
         $request = (array)json_decode((string)$label['request'], true);
-        try {
-            $reply = $connection->postOnce('labels', $request['body'], $label['request_key']);
-        } catch (GlobalPostException $e) {
-            // Nothing went out this time.
-            if (!$first) {
-                throw new GlobalPostUnanswered($e->getMessage());
-            }
-            self::forget($label);
-            throw $e;
-        }
-
+        $reply = self::request($connection, 'labels', $label, $request['body'], $first, 'label_id');
         $made = $reply['body'];
-        if (in_array($reply['status'], [200, 201], true) && is_string($made['label_id'] ?? null) && $made['label_id'] !== '') {
-            [, $duties] = GlobalPostRates::readFees((array)($made['shipment_cost'] ?? []));
-            $label = [
-                'state' => self::MADE,
-                'request' => '',
-                'stamps_id' => mb_substr($made['label_id'], 0, 64),
-                'tracking' => mb_substr((string)($made['tracking_number'] ?? ''), 0, 64),
-                'cost' => (float)($made['shipment_cost']['total_amount'] ?? $label['cost']),
-                'duties' => $duties ?? (float)$label['duties'],
-            ] + $label;
-            zen_db_perform(TABLE_GLOBALPOST_LABELS, array_intersect_key($label, array_flip(['state', 'request', 'stamps_id', 'tracking', 'cost', 'duties'])), 'update', 'label_id = ' . (int)$label['label_id']);
-            self::tellOrder($label, (int)$request['status'], (bool)$request['email']);
-            return ['label' => $label, 'documents' => self::documents($reply, false)];
-        }
+        [, $duties] = GlobalPostRates::readFees((array)($made['shipment_cost'] ?? []));
+        $label = [
+            'state' => self::MADE,
+            'request' => '',
+            'stamps_id' => mb_substr((string)$made['label_id'], 0, 64),
+            'tracking' => mb_substr((string)($made['tracking_number'] ?? ''), 0, 64),
+            'cost' => (float)($made['shipment_cost']['total_amount'] ?? $label['cost']),
+            'duties' => $duties ?? (float)$label['duties'],
+        ] + $label;
+        zen_db_perform(TABLE_GLOBALPOST_LABELS, array_intersect_key($label, array_flip(['state', 'request', 'stamps_id', 'tracking', 'cost', 'duties'])), 'update', 'label_id = ' . (int)$label['label_id']);
+        self::tellOrder($label, (int)$request['status'], (bool)$request['email']);
+        return ['label' => $label, 'documents' => self::documents($reply, self::names(), false)];
+    }
 
-        $refused = $reply['status'] >= 400 && $reply['status'] < 500 && !in_array($reply['status'], [408, 409, 425, 429], true);
-        if ($refused && ($first || !in_array($reply['status'], [401, 403], true))) {
-            self::forget($label);
-            throw new GlobalPostException(sprintf(GLOBALPOST_REFUSED, $reply['error']));
-        }
-        throw new GlobalPostUnanswered($reply['error'] !== '' ? $reply['error'] : GlobalPostConnection::text('BAD_ANSWER'));
+    /** The parts of an answer that hold files. */
+    private static function names(): array
+    {
+        return ['labels' => GLOBALPOST_DOCUMENT_LABEL, 'forms' => GLOBALPOST_DOCUMENT_FORM];
     }
 
     /** The label once more. Stamps.com allows it for a while, and not without end. */
     public static function printAgain(GlobalPostConnection $connection, array $label): array
     {
         $connection->allowSeconds(self::WAIT_SECONDS);
-        return self::documents($connection->get('labels/' . rawurlencode($label['stamps_id']) . '?' . http_build_query(self::options(), '', '&', PHP_QUERY_RFC3986)));
+        return self::documents($connection->get('labels/' . rawurlencode($label['stamps_id']) . '?' . http_build_query(self::options(), '', '&', PHP_QUERY_RFC3986)), self::names());
     }
 
     public static function void(GlobalPostConnection $connection, array $label): void
@@ -500,64 +465,5 @@ class GlobalPostLabels
             $labels[] = $label;
         }
         return $labels;
-    }
-
-    public static function find(string $where): ?array
-    {
-        global $db;
-        $label = $db->ExecuteNoCache("SELECT * FROM " . TABLE_GLOBALPOST_LABELS . " WHERE " . $where . " LIMIT 1");
-        return $label->EOF ? null : $label->fields;
-    }
-
-    /** Only a line without a label. */
-    public static function forget(array $label): void
-    {
-        global $db;
-        $db->Execute("DELETE FROM " . TABLE_GLOBALPOST_LABELS . " WHERE label_id = " . (int)$label['label_id'] . " AND state = '" . self::ASKED . "'");
-    }
-
-    /** The label and the customs forms in an answer. Each comes as a file in base64 or as an address. */
-    private static function documents(array $reply, bool $needed = true): array
-    {
-        $documents = [];
-        foreach (['labels' => GLOBALPOST_DOCUMENT_LABEL, 'forms' => GLOBALPOST_DOCUMENT_FORM] as $part => $name) {
-            foreach ((array)($reply['body'][$part] ?? []) as $document) {
-                $document = array_filter((array)$document, 'is_string');
-                foreach ($document as $value) {
-                    $file = (string)base64_decode($value, true);
-                    if (strncmp($file, '%PDF', 4) === 0) {
-                        $documents[] = ['name' => $name, 'type' => 'application/pdf', 'data' => $value];
-                        continue 2;
-                    }
-                }
-                if (strncmp($document['href'] ?? '', 'https://', 8) === 0) {
-                    $documents[] = ['name' => $name, 'address' => $document['href']];
-                }
-            }
-        }
-        if ($documents === [] && $needed) {
-            throw new GlobalPostException(sprintf(GLOBALPOST_REFUSED, $reply['error'] !== '' ? $reply['error'] : GlobalPostConnection::text('BAD_ANSWER')));
-        }
-        return $documents;
-    }
-
-    /** @param string $box the order and the number of its box */
-    private static function lock(string $box): void
-    {
-        global $db;
-        if ((int)$db->ExecuteNoCache("SELECT GET_LOCK('" . self::lockName($box) . "', " . (self::WAIT_SECONDS + 10) . ") AS taken")->fields['taken'] !== 1) {
-            throw new GlobalPostUnanswered(GLOBALPOST_STILL_ASKING);
-        }
-    }
-
-    private static function unlock(string $box): void
-    {
-        global $db;
-        $db->ExecuteNoCache("SELECT RELEASE_LOCK('" . self::lockName($box) . "') AS released");
-    }
-
-    private static function lockName(string $box): string
-    {
-        return 'globalpost_label_' . substr(md5(DB_DATABASE . DB_PREFIX . $box), 0, 24);
     }
 }

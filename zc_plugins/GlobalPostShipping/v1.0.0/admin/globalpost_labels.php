@@ -19,10 +19,12 @@ require_once DIR_FS_CATALOG . DIR_WS_CLASSES . 'order.php';
 if (!class_exists('currencies')) {
     require_once DIR_WS_CLASSES . 'currencies.php';
 }
+require_once __DIR__ . '/includes/classes/GlobalPostForms.php';
 require_once __DIR__ . '/includes/classes/GlobalPostLabels.php';
 require __DIR__ . '/includes/globalpost_shared.php';
 
 $currencies = new currencies();
+$gpHere = FILENAME_GLOBALPOST_LABELS;
 $gpRows = 50;
 $gpMoney = static fn($amount): string => '$' . number_format((float)$amount, 2);
 $gpText = static fn($html): string => $gpEsc(html_entity_decode(strip_tags((string)$html), ENT_QUOTES, CHARSET));
@@ -56,7 +58,7 @@ $gpShipment = static function () use ($gpSent, $gpPlain): array {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $gpAnswer = [];
-    $gpLabel = GlobalPostLabels::find('label_id = ' . (int)$gpSent('label_id'));
+    $gpLabel = GlobalPostLabels::find('label_id = ' . (int)$gpSent('id'));
     $gpLabelConnection = new GlobalPostConnection($gpLabel['account'] ?? $gpCheckout);
     try {
         switch ($gpSent('action')) {
@@ -102,7 +104,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
             case 'ask_again':
                 $gpAnswer = ['reload' => true];
-                $made = GlobalPostLabels::askAgain($gpLabelConnection, (int)$gpSent('label_id'));
+                $made = GlobalPostLabels::askAgain($gpLabelConnection, (int)$gpSent('id'));
                 $messageStack->add_session(sprintf(GLOBALPOST_PRINTED, number_format((float)$made['label']['cost'], 2), $gpEsc($made['label']['tracking'])), 'success');
                 $gpAnswer = ['documents' => $made['documents'], 'reload' => true];
                 break;
@@ -187,16 +189,18 @@ $gpStates = [
     GlobalPostLabels::VOID => ['label-default', GLOBALPOST_LABEL_VOID],
     GlobalPostLabels::ASKED => ['label-danger', GLOBALPOST_LABEL_ASKED],
 ];
-$gpAct = static fn(string $action, array $label, string $text, string $sure = ''): string => '<button type="button" class="btn btn-default btn-sm" data-do="' . $action . '" data-label="' . (int)$label['label_id'] . '"' . ($sure !== '' ? ' data-sure="' . $gpEsc($sure) . '"' : '') . '>' . $text . '</button>';
+$gpAct = static fn(string $action, array $label, string $text, string $sure = ''): string => '<button type="button" class="btn btn-default btn-sm" data-do="' . $action . '" data-id="' . (int)$label['label_id'] . '"' . ($sure !== '' ? ' data-sure="' . $gpEsc($sure) . '"' : '') . '>' . $text . '</button>';
 /** The table of labels, with or without the column for the order. */
 $gpTable = static function (iterable $labels, bool $withOrder) use ($gpEsc, $gpMoney, $gpServiceName, $gpStates, $gpAct): string {
+    $forms = GlobalPostForms::lastByDay();
     $rows = '';
     foreach ($labels as $label) {
         [$class, $state] = $gpStates[$label['state']];
         $link = GlobalPostLabels::trackingLink($label['tracking']);
         $buttons = '';
         if ($label['state'] === GlobalPostLabels::MADE) {
-            $buttons = $gpAct('print_again', $label, GLOBALPOST_PRINT_AGAIN) . ' ' . $gpAct('void', $label, GLOBALPOST_VOID, GLOBALPOST_VOID_SURE);
+            $onForm = ($forms[$label['account']][$label['ship_date']] ?? '') >= $label['date_added'];
+            $buttons = $gpAct('print_again', $label, GLOBALPOST_PRINT_AGAIN) . ' ' . $gpAct('void', $label, GLOBALPOST_VOID, $onForm ? GLOBALPOST_VOID_SURE_FORM : GLOBALPOST_VOID_SURE);
         } elseif ($label['state'] === GlobalPostLabels::ASKED) {
             $buttons = GlobalPostLabels::canAskAgain($label) ? $gpAct('ask_again', $label, GLOBALPOST_ASK_AGAIN) : $gpAct('forget', $label, GLOBALPOST_FORGET, GLOBALPOST_FORGET_SURE);
         }
@@ -230,17 +234,6 @@ if ($gpOrder === null) {
 }
 $gpSignedIn = $gpConnection->state() === 'connected';
 
-$gpField = static fn(string $name, string $text, $value, string $class = '', string $attributes = '', string $tip = ''): string => '<div class="gp-field' . ($class !== '' ? ' ' . $class : '') . '"><label for="gp_' . $name . '">' . $text . $tip . '</label>'
-    . '<input class="form-control" id="gp_' . $name . '" name="' . $name . '" value="' . $gpEsc($value) . '"' . ($attributes !== '' ? ' ' . $attributes : '') . '></div>';
-$gpAddress = static function (string $side, array $address) use ($gpField): string {
-    return $gpField($side . '_name', GLOBALPOST_NAME, $address['name'] ?? '', 'gp-half', 'maxlength="100"')
-        . $gpField($side . '_company', GLOBALPOST_COMPANY, $address['company_name'] ?? '', 'gp-half', 'maxlength="100"')
-        . $gpField($side . '_street', GLOBALPOST_STREET, $address['address_line1'] ?? '', 'gp-half', 'maxlength="100"')
-        . $gpField($side . '_street2', GLOBALPOST_STREET2, $address['address_line2'] ?? '', 'gp-half', 'maxlength="100"')
-        . $gpField($side . '_city', GLOBALPOST_CITY, $address['city'] ?? '', 'gp-third', 'maxlength="100"')
-        . $gpField($side . '_state', GLOBALPOST_STATE, $address['state_province'] ?? '', 'gp-third', 'maxlength="50"')
-        . $gpField($side . '_postcode', GLOBALPOST_POSTCODE, $address['postal_code'] ?? '', 'gp-third', 'maxlength="20"');
-};
 $gpGoodsRow = static function (int $i, array $line) use ($gpEsc): string {
     $line['value'] = ($line['value'] ?? 0) > 0 ? number_format((float)$line['value'], 2, '.', '') : '';
     $cell = static fn(string $name, string $text, string $attributes): string => '<td data-label="' . $gpEsc($text) . '"><input class="form-control" name="goods[' . $i . '][' . $name . ']" aria-label="' . $gpEsc($text) . '" value="' . $gpEsc($line[$name] ?? '') . '" ' . $attributes . '></td>';
@@ -256,25 +249,12 @@ $gpGoodsRow = static function (int $i, array $line) use ($gpEsc): string {
 <style>
 <?php echo $gpStyle; ?>
 
-.gp .label-success { background: #2b7a2b; }
 .gp-gone td { color: #6b6b6b; }
-.gp-tracking { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.gp-buttons { text-align: right; white-space: nowrap; }
 .gp-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 4px 0 14px; }
 .gp-title h2 { margin: 0; font-size: 20px; }
 .gp-title span { color: #555; }
 .gp-label { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 20px; align-items: start; }
-.gp-card { margin-bottom: 18px; padding: 16px 18px; border: 1px solid #cfd4da; border-radius: 6px; background: #fff; }
-.gp-card h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
-.gp-card h3:not(:first-child) { margin-top: 20px; }
-.gp-fields { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px 12px; }
-.gp-field { grid-column: span 12; }
-.gp-half { grid-column: span 6; }
-.gp-third { grid-column: span 4; }
 .gp-sizes { grid-column: span 5; }
-.gp-day { grid-column: span 3; }
-.gp-field label { display: block; margin: 0 0 3px; font-weight: 400; color: #444; }
-.gp-label .form-control { height: 34px; font-size: 13px; }
 .gp-unit { position: relative; display: inline-block; width: 78px; margin-right: 6px; }
 .gp-unit:last-child { margin-right: 0; }
 .gp-unit .form-control { padding-right: 26px; }
@@ -293,39 +273,19 @@ $gpGoodsRow = static function (int $i, array $line) use ($gpEsc): string {
 .gp-goods td:last-child { width: 26px; padding-right: 0; }
 .gp-goods th:nth-child(2) { width: 19%; } .gp-goods th:nth-child(3) { width: 11%; } .gp-goods th:nth-child(4), .gp-goods th:nth-child(5) { width: 15%; }
 .gp-goods .btn-link { padding: 4px; color: #777; }
-.gp-label details { margin-top: 12px; }
-.gp-label summary { display: list-item; cursor: pointer; }
-.gp-label details[open] > .gp-fields { margin-top: 10px; }
 .gp-order { margin: 0; padding: 0; list-style: none; }
 .gp-order li { padding: 3px 0; }
 .gp-order small { display: block; color: #666; }
-.gp-bottom { position: sticky; bottom: 0; z-index: 5; margin-bottom: 18px; }
-.gp-problem { padding: 10px 16px; border-radius: 6px 6px 0 0; background: #fbe9e7; color: #8f1d14; font-weight: 600; }
-.gp-total { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 16px; border-radius: 6px; background: #17233f; color: #fff; }
-.gp-problem:not([hidden]) + .gp-total { border-radius: 0 0 6px 6px; }
-.gp-total strong { font-size: 19px; }
-.gp-total small { display: block; color: #cdd6e6; }
-.gp-total > div:first-child { flex: 1 1 200px; }
-.gp-total .btn { font-size: 14px; }
 .gp-total .gp-plain { background: transparent; color: #fff; border: 1px solid #8fa0c0; }
-.gp-total .gp-main { background: #fff; color: #17233f; font-weight: 600; }
-.gp-viewer { width: min(760px, 96vw); height: min(860px, 94vh); padding: 0; border: 0; border-radius: 6px; box-shadow: 0 8px 40px rgba(0, 0, 0, .4); }
-.gp-viewer[open] { display: flex; flex-direction: column; }
-.gp-viewer::backdrop { background: rgba(0, 0, 0, .5); }
-.gp-viewer iframe { flex: 1; width: 100%; border: 0; background: #e9e9e9; }
-.gp-viewer div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; }
-.gp-viewer div[hidden] { display: none; }
-.gp-viewer .gp-close { margin-left: auto; }
 @media (max-width: 991px) { .gp-label { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) {
-    .gp-half, .gp-third, .gp-sizes, .gp-day { grid-column: span 12; }
+    .gp-sizes { grid-column: span 12; }
     .gp-goods thead { display: none; }
     .gp-goods tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; margin-bottom: 12px; }
     .gp-goods td { padding: 0 0 6px; }
     .gp-goods td:first-child { grid-column: span 2; }
     .gp-goods td[data-label]::before { content: attr(data-label); display: block; color: #444; }
     .gp-goods td:last-child { width: auto; align-self: end; text-align: right; }
-    .gp-total .btn { flex: 1; }
 }
 </style>
 </head>
@@ -417,7 +377,7 @@ $gpGoodsRow = static function (int $i, array $line) use ($gpEsc): string {
             </details>
 
             <details<?php echo ($from['address_line1'] ?? '') === '' ? ' open' : ''; ?>>
-                <summary><strong><?php echo GLOBALPOST_FROM; ?></strong> <?php echo $gpEsc(implode(', ', array_filter([$from['company_name'] ?? $from['name'] ?? '', $from['address_line1'] ?? '', trim(($from['city'] ?? '') . ' ' . ($from['state_province'] ?? '') . ' ' . ($from['postal_code'] ?? ''))]))) . $gpTip(GLOBALPOST_FROM_ABOUT); ?></summary>
+                <summary><strong><?php echo GLOBALPOST_FROM; ?></strong> <?php echo $gpEsc($gpAddressLine($from)) . $gpTip(GLOBALPOST_FROM_ABOUT); ?></summary>
                 <div class="gp-fields">
                     <?php echo $gpAddress('from', $from) . $gpField('from_phone', GLOBALPOST_PHONE, $from['phone'] ?? '', 'gp-third', 'maxlength="40" type="tel"'); ?>
                 </div>
@@ -459,95 +419,16 @@ $gpGoodsRow = static function (int $i, array $line) use ($gpEsc): string {
     <?php echo '</form>'; ?>
 <?php } ?>
 
-    <?php echo zen_draw_form('gp_act', FILENAME_GLOBALPOST_LABELS, '', 'post', 'id="gpAct"') . '</form>'; ?>
-    <dialog class="gp-viewer" id="gpViewer" aria-label="<?php echo $gpEsc(GLOBALPOST_DOCUMENT_LABEL); ?>">
-        <div id="gpFiles"></div>
-        <iframe id="gpFrame" title="<?php echo $gpEsc(GLOBALPOST_DOCUMENT_LABEL); ?>"></iframe>
-        <div>
-            <button type="button" class="btn btn-primary" id="gpPrintFile"><i class="fa-solid fa-print" aria-hidden="true"></i> <?php echo GLOBALPOST_DOCUMENT_PRINT; ?></button>
-            <a class="btn btn-default" id="gpOpenFile" target="_blank" rel="noopener"><?php echo GLOBALPOST_DOCUMENT_OPEN; ?></a>
-            <button type="button" class="btn btn-default gp-close" id="gpCloseViewer"><?php echo GLOBALPOST_DOCUMENT_CLOSE; ?></button>
-        </div>
-    </dialog>
+    <?php require __DIR__ . '/includes/globalpost_papers.php'; ?>
 </div>
 <script>
 (function () {
     var texts = <?php echo json_encode(['over' => GLOBALPOST_SESSION_OVER, 'working' => GLOBALPOST_WORKING, 'dutiesPaid' => GLOBALPOST_DUTIES_PAID], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP); ?>;
     var get = function (id) { return document.getElementById(id); };
-    var form = get('gpLabel'), viewer = get('gpViewer'), frame = get('gpFrame'), leaving = false;
-
-    function send(from, action, more) {
-        var data = new FormData(from);
-        data.set('action', action);
-        Object.keys(more || {}).forEach(function (name) { data.set(name, more[name]); });
-        return fetch(from.getAttribute('action'), {method: 'POST', body: data, credentials: 'same-origin'})
-            .then(function (answer) { return answer.json(); });
-    }
-
-    function printFrame() {
-        try {
-            frame.contentWindow.focus();
-            frame.contentWindow.print();
-        } catch (e) {
-            // This browser prints a PDF only from its own viewer.
-        }
-    }
-
-    function open(file, printNow) {
-        if (!file.address) {
-            var bytes = Uint8Array.from(atob(file.data), function (letter) { return letter.charCodeAt(0); });
-            file.address = URL.createObjectURL(new Blob([bytes], {type: file.type}));
-        }
-        frame.onload = printNow ? function () { setTimeout(printFrame, 400); } : null;
-        frame.src = file.address + '#navpanes=0';
-        get('gpOpenFile').href = file.address;
-    }
-
-    function show(files) {
-        var tabs = get('gpFiles');
-        tabs.textContent = '';
-        tabs.hidden = files.length < 2;
-        files.forEach(function (file, i) {
-            var tab = document.createElement('button');
-            tab.type = 'button';
-            tab.className = 'btn btn-default btn-sm';
-            tab.textContent = (i + 1) + '. ' + file.name;
-            tab.onclick = function () { open(file, false); };
-            tabs.appendChild(tab);
-        });
-        viewer.showModal();
-        open(files[0], true);
-    }
-
-    function take(answer) {
-        leaving = !!answer.reload;
-        if (answer.documents && answer.documents.length) {
-            show(answer.documents);
-        } else if (leaving) {
-            location.reload();
-        }
-        return answer;
-    }
-
-    get('gpPrintFile').addEventListener('click', printFrame);
-    get('gpCloseViewer').addEventListener('click', function () { viewer.close(); });
-    viewer.addEventListener('close', function () {
-        frame.src = 'about:blank';
-        if (leaving) location.reload();
-    });
-
-    document.addEventListener('click', function (event) {
-        var button = event.target.closest('[data-do]');
-        if (!button || (button.dataset.sure && !confirm(button.dataset.sure))) return;
-        button.disabled = true;
-        send(get('gpAct'), button.dataset.do, {label_id: button.dataset.label}).then(take).then(function (answer) {
-            button.disabled = false;
-            if (answer.problem) alert(answer.problem);
-        }).catch(function () { location.reload(); });
-    });
-
+    var form = get('gpLabel');
     if (!form) return;
 
+    var send = gpPapers.send, take = gpPapers.take;
     var buy = get('gpBuy'), sample = get('gpSample'), problem = get('gpProblem'), prices = {}, asked = 0, timer = 0, waiting = false, busy = false;
     var priced = /^(to_(country|state|city|postcode)|from_(state|city|postcode)|pounds|ounces|length|width|height|ship_date|goods)/;
 

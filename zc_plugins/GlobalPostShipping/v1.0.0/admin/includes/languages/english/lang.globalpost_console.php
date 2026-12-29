@@ -79,7 +79,6 @@ $define = [
     'GLOBALPOST_TRY_ABOUT' => 'Asks Stamps.com for a price, as checkout does. Nothing is bought.',
     'GLOBALPOST_COUNTRY' => 'Country',
     'GLOBALPOST_POSTCODE' => 'Postal code',
-    'GLOBALPOST_CITY' => 'City',
     'GLOBALPOST_STATE' => 'Province',
     'GLOBALPOST_WEIGHT' => 'Weight, lb',
     'GLOBALPOST_BOX' => 'Box, in',
@@ -97,7 +96,6 @@ $define = [
 
     'GLOBALPOST_LOG' => 'Last prices at checkout',
     'GLOBALPOST_LOG_NONE' => 'None yet.',
-    'GLOBALPOST_WHEN' => 'When',
     'GLOBALPOST_BOXES' => 'Boxes',
     'GLOBALPOST_RESULT' => 'Result',
     'GLOBALPOST_TIME' => 'Time',

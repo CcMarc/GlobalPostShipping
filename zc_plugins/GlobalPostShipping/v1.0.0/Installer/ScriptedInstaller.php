@@ -24,8 +24,9 @@ class ScriptedInstaller extends ScriptedInstallBase
         'globalpostCodes' => ['BOX_GLOBALPOST_CODES', 'FILENAME_GLOBALPOST_CODES', 'N'],
         'globalpostCountries' => ['BOX_GLOBALPOST_COUNTRIES', 'FILENAME_GLOBALPOST_COUNTRIES', 'N'],
         'globalpostLabels' => ['BOX_GLOBALPOST_LABELS', 'FILENAME_GLOBALPOST_LABELS', 'N'],
+        'globalpostForms' => ['BOX_GLOBALPOST_FORMS', 'FILENAME_GLOBALPOST_FORMS', 'N'],
     ];
-    private const TABLES = ['accounts', 'codes', 'countries', 'disabled', 'labels', 'log', 'orders'];
+    private const TABLES = ['accounts', 'codes', 'countries', 'disabled', 'forms', 'labels', 'log', 'orders'];
 
     protected function executeInstall()
     {
@@ -139,6 +140,21 @@ class ScriptedInstaller extends ScriptedInstallBase
             // The countries that the store owner switched off.
             'disabled' => "country CHAR(2) NOT NULL,
                 PRIMARY KEY (country)",
+            // The SCAN forms of the last 30 days. 'sender' only when it is another one than on the labels.
+            'forms' => "form_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                account VARCHAR(8) NOT NULL DEFAULT '',
+                state VARCHAR(8) NOT NULL DEFAULT '',
+                date_added DATETIME NOT NULL,
+                made_by VARCHAR(64) NOT NULL DEFAULT '',
+                ship_date DATE NOT NULL DEFAULT '0001-01-01',
+                sender TEXT,
+                packages INT UNSIGNED NOT NULL DEFAULT 0,
+                stamps_id VARCHAR(64) NOT NULL DEFAULT '',
+                request_key CHAR(36) NOT NULL DEFAULT '',
+                request TEXT,
+                documents MEDIUMTEXT,
+                PRIMARY KEY (form_id),
+                UNIQUE KEY idx_globalpost_request (request_key)",
             // 'state' is asked, made or void. 'request' is kept only until Stamps.com has answered.
             'labels' => "label_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
                 orders_id INT UNSIGNED NOT NULL DEFAULT 0,
